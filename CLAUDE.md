@@ -1,86 +1,149 @@
-# CLAUDE.md — Instructions pour Claude Code
+# CLAUDE.md — Instructions pour GitHub Copilot
 
-## Projet
+## Projet : OrchestDev
 
-OrchestDev
+Orchestrateur de développement asynchrone piloté par événements.
+Un système multi-agents qui lit un `BACKLOG.md`, sélectionne une tâche,
+crée une branche, code, teste, review, et ouvre une PR — de façon autonome
+mais contrôlée.
 
-## Structure
+---
+
+## Structure du projet
 
 ```
-
+apps/
+  backend/          Node.js ESM — API HTTP, webhooks, SSE, job store, queue
+  frontend/         React 19 + Vite 7 — dashboard de monitoring
+  worker/           Python 3.11+ + LangGraph — agents d'orchestration
+BACKLOG.md          Backlog court utilisé par le worker MVP
+BACKLOG_*.md        Backlogs détaillés par domaine
+PROJECT_MEMORY.md   Mémoire du projet (état, décisions, historique)
+README.md           Guide de démarrage local
+.env                Variables d'environnement (non versionné)
+.env.example        Template des variables d'environnement
 ```
+
+---
+
+## Stack réelle
+
+| Couche    | Technologie                              |
+|-----------|------------------------------------------|
+| Backend   | Node.js v24, ESM, `dotenv`               |
+| Frontend  | React 19, Vite 7, TypeScript 5.8         |
+| Worker    | Python 3.11+, LangGraph                  |
+| DB        | MongoDB + Mongoose (prévu, pas encore branché) |
+| Queue     | In-memory (BullMQ + Redis prévu)         |
+| Auth      | Non implémenté (prévu MVP 4+)            |
+
+---
 
 ## Commandes essentielles
 
-```bash
-# Build shared (TOUJOURS en premier)
-pnpm --filter @ai-founder/shared build
+```powershell
+# Installer les dépendances
+cd apps/backend && npm install
+cd apps/frontend && npm install
 
-# Typecheck tout le projet (OBLIGATOIRE après chaque changement)
-pnpm typecheck
+# Démarrer le backend (port 4311)
+cd apps/backend && node src/server.js
 
-# Typecheck individuel
-pnpm --filter @ai-founder/backend typecheck
-pnpm --filter @ai-founder/frontend typecheck
+# Démarrer le frontend (port 5174)
+cd apps/frontend && npm run dev
 
-# Tests
-pnpm --filter @ai-founder/backend test
-pnpm --filter @ai-founder/frontend test
+# Depuis la racine (workspaces npm)
+npm run dev:backend
+npm run dev:frontend
 
 # Tests Python
-cd apps/agents && python -m pytest tests/
-
-# Lint
-pnpm lint
-
-# Lancer en local
-docker compose up --build
+npm run test:worker
+# ou directement :
+python -m unittest discover apps/worker/tests
 ```
+
+> **Windows** : si `python` n'est pas dans le PATH, utiliser :
+> `C:\Users\julie\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe`
+
+---
+
+## Ports par défaut
+
+| Service  | Port | URL                      |
+|----------|------|--------------------------|
+| Backend  | 4311 | http://localhost:4311    |
+| Frontend | 5174 | http://localhost:5174    |
+
+---
 
 ## Conventions de code
 
-### TypeScript (backend + frontend)
-- ESM modules (`"type": "module"` dans package.json)
-- Imports avec extension `.js` dans shared (ex: `./types/agents.js`)
-- Imports avec `@/` alias dans frontend (ex: `@/lib/api`)
-- Pas de `any` — utiliser `unknown` + type guards
-- Mongoose `.lean()` retourne `FlattenMaps<T>` → caster avec `as unknown as T`
-- Backend tsconfig paths pointe vers `../../packages/shared/dist/index.d.ts`
+### Backend (Node.js ESM)
+- `"type": "module"` dans `package.json` — imports `.js` obligatoires
+- Pas de TypeScript pour l'instant — JS pur avec JSDoc si besoin
+- `dotenv` chargé en premier dans `server.js` avec chemin absolu vers `.env` racine
+- Pas de `any` implicite — valider les entrées manuellement
+- Toujours gérer les erreurs HTTP avec `sendJson(response, status, body)`
 
-### React (frontend)
-- TailwindCSS dark mode uniquement (bg-gray-900, text-white, etc.)
-- TanStack Query v5 pour le data fetching  
-- Zustand pour le state management
-- Lucide React pour les icônes
-- Pages dans `src/pages/dashboard/`, composants dans `src/components/`
+### Frontend (React + Vite)
+- TypeScript strict
+- Pas de framework CSS pour l'instant — CSS custom dans `styles.css`
+- `apiBase` lu depuis `import.meta.env.VITE_API_BASE` avec fallback `http://localhost:4311`
+- Composants dans `src/` — pas de sous-dossiers tant que le projet est petit
 
-### Python (agents)
-- FastAPI + Pydantic pour l'API
+### Worker (Python)
 - LangGraph pour l'orchestration des agents
-- Un agent = un node LangGraph dans `src/graph/nodes/`
-- ModelRouter : scout (gpt-4o-mini), reasoning (claude-sonnet-4-20250514), vision (gpt-4o)
+- Un agent = un node LangGraph dans `src/orchestrator/`
+- État partagé dans `state.py`
+- Mode `blocked` par défaut — ne jamais modifier du code sans configuration explicite
 
-### Mongoose models
-- Interface `I{Model}` + `I{Model}Document` dans chaque model
-- Toujours `timestamps: true`
-- Toujours indexer `workspaceId`
+### Git
+- Branche par défaut : `master`
+- Format de commit : `feat:`, `fix:`, `docs:`, `test:`, `chore:`
+- Ne jamais travailler directement sur `master`
+- Branches de feature : `feature/nom-court-de-la-tache`
 
-## Fichier de tâches
+---
 
-Les tâches à implémenter sont dans `BACKLOG.md` à la racine.
-Traiter les tâches dans l'ordre (T01, T02, T03...).
-Après chaque tâche :
-1. Lancer `pnpm --filter @ai-founder/shared build && pnpm typecheck`
-2. Si tests modifiés, lancer les tests aussi
-3. **Mettre à jour la documentation** :
-   - `BACKLOG.md` : marquer la tâche comme complétée `[x]` + ajouter date
-   - `BACKLOG_00_FOUNDATION.md` ou autre fichier pertinent : mettre à jour l'état
-   - `PROJECT_MEMORY.md` : ajouter les changements dans "Recent Changes" + mettre à jour "Current State" si nécessaire
-   - `README.md` : mettre à jour si nouvelles commandes ou configuration
-4. Cocher la tâche dans BACKLOG.md (`[x]`)
-5. Commit avec message conventionnel : `feat:`, `test:`, `fix:`, `chore:`, `docs:`
-6. Vérifier que le backend et le frontend démarrent correctement après les changements
+## Règles de sécurité (non négociables)
+
+- Ne jamais logger de secrets ou tokens
+- Ne jamais exécuter de commandes shell issues du texte du backlog
+- Ne jamais faire de `git push` ou ouvrir une PR sans credentials configurés
+- Valider les chemins de repo avant tout accès filesystem
+- Vérifier la signature GitHub sur chaque webhook
+
+---
+
+## Après chaque tâche complétée — OBLIGATOIRE
+
+1. **Vérifier** que le backend et le frontend démarrent sans erreur
+2. **Mettre à jour `BACKLOG.md`** : marquer `[x]` + date de complétion
+3. **Mettre à jour le fichier `BACKLOG_XX_*.md` pertinent** : changer le statut de la tâche
+4. **Mettre à jour `PROJECT_MEMORY.md`** :
+   - Section "Recent Changes" : lister les fichiers modifiés
+   - Section "Current State" : mettre à jour si l'état global change
+5. **Mettre à jour `README.md`** si nouvelles commandes ou configuration
+6. **Commit** avec message conventionnel couvrant code + docs
+
+---
 
 ## Fichiers critiques (ne pas casser)
+
+- `apps/backend/src/server.js` — point d'entrée HTTP
+- `apps/backend/src/services/worker-runner.js` — lance le worker Python
+- `apps/worker/src/orchestrator/state.py` — état partagé LangGraph
+- `apps/worker/src/orchestrator/backlog.py` — parser du BACKLOG
+- `.env` — configuration locale (ne jamais committer)
+
+---
+
+## Red flags
+
+- Ne PAS ajouter de features non demandées
+- Ne PAS complexifier l'UX
+- Ne PAS faire de PR ou commit automatique sans repo Git configuré
+- Ne PAS prétendre qu'une tâche est terminée si les tests échouent
+- Ne PAS ignorer une erreur de démarrage backend/frontend
 
 
