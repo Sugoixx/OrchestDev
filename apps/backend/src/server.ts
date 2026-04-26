@@ -6,14 +6,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 config({ path: join(__dirname, "../../.env") });
 
-import http from "node:http";
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { MongoJobStore } from "./services/MongoJobStore.js";
 import { InMemoryJobStore } from "./services/job-store.js";
+import { MongoRepositoryStore } from "./services/MongoRepositoryStore.js";
+import { InMemoryRepositoryStore } from "./services/repository-store.js";
 import { InMemoryQueue } from "./services/queue.js";
 import { BullMQQueue } from "./services/BullMQQueue.js";
 import { WorkerRunner } from "./services/worker-runner.js";
 import { EventBus } from "./services/event-bus.js";
 import { createJob } from "./domain/job.js";
+import { repositoryJobPayload, type RepositoryConfigInput } from "./domain/repository.js";
 import mongoose from "mongoose";
 
 const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017/orchestdev";
@@ -30,14 +33,13 @@ async function connectDB() {
   }
 }
 
-const store = useMongo ? new MongoJobStore() : new InMemoryJobStore();
 const queue = process.env.USE_BULLMQ === "true" ? new BullMQQueue() : new InMemoryQueue();
 const bus = new EventBus();
-const runner = new WorkerRunner({ store, bus });
+let store: MongoJobStore | InMemoryJobStore;
+let repositoryStore: MongoRepositoryStore | InMemoryRepositoryStore;
+let runner: WorkerRunner;
 
-queue.registerProcessor((job) => runner.run(job));
-
-function sendJson(response, status, body) {
+function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
@@ -47,23 +49,50 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-async function readBody(request) {
-  const chunks = [];
+async function readBody(request: IncomingMessage) {
+  const chunks: Buffer[] = [];
   for await (const chunk of request) {
-    chunks.push(chunk);
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function createAndQueueJob({ trigger, repo, payload }) {
+async function createAndQueueJob({
+  trigger,
+  repo,
+  payload
+}: {
+  trigger: string;
+  repo: string;
+  payload: Record<string, unknown>;
+}) {
   const job = await store.create(createJob({ trigger, repo, payload }));
   bus.publish({ jobId: job.id, event: job.events[0], job });
   await queue.enqueue(job);
   return job;
 }
 
+async function resolveManualJobTarget(payload: Record<string, unknown>) {
+  if (typeof payload.repositoryId !== "string" || payload.repositoryId.trim() === "") {
+    return {
+      repo: typeof payload.repo === "string" && payload.repo.trim() ? payload.repo.trim() : "local",
+      payload
+    };
+  }
+
+  const repository = await repositoryStore.get(String(payload.repositoryId));
+  if (!repository) {
+    return null;
+  }
+
+  return {
+    repo: repository.repoUrl,
+    payload: repositoryJobPayload(repository, payload)
+  };
+}
+
 const server = http.createServer(async (request, response) => {
-  const url = new URL(request.url, `http://${request.headers.host}`);
+  const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
 
   if (request.method === "OPTIONS") {
     return sendJson(response, 204, {});
@@ -82,6 +111,25 @@ const server = http.createServer(async (request, response) => {
     return sendJson(response, 200, { jobs });
   }
 
+  if (request.method === "GET" && url.pathname === "/repositories") {
+    const repositories = await repositoryStore.list();
+    return sendJson(response, 200, { repositories });
+  }
+
+  if (request.method === "POST" && url.pathname === "/repositories") {
+    const rawBody = await readBody(request);
+    const payload = rawBody ? safeJson(rawBody) : {};
+
+    try {
+      const repository = await repositoryStore.create(payload as unknown as RepositoryConfigInput);
+      return sendJson(response, 201, { repository });
+    } catch (error) {
+      return sendJson(response, 400, {
+        error: error instanceof Error ? error.message : "Invalid repository config"
+      });
+    }
+  }
+
   if (request.method === "GET" && url.pathname.startsWith("/jobs/")) {
     const id = url.pathname.split("/")[2];
     const job = await store.get(id);
@@ -92,11 +140,19 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === "POST" && url.pathname === "/jobs/run-task") {
     const rawBody = await readBody(request);
-    const payload = rawBody ? JSON.parse(rawBody) : {};
+    const payload = rawBody ? safeJson(rawBody) : {};
+    const target = await resolveManualJobTarget(payload);
+    if (!target) {
+      return sendJson(response, 404, { error: "Repository config not found" });
+    }
+
     const job = await createAndQueueJob({
-      trigger: payload.trigger || "manual_dashboard_action",
-      repo: payload.repo || "local",
-      payload
+      trigger:
+        typeof payload.trigger === "string" && payload.trigger.trim()
+          ? payload.trigger.trim()
+          : "manual_dashboard_action",
+      repo: target.repo,
+      payload: target.payload
     });
     return sendJson(response, 202, { job });
   }
@@ -114,12 +170,26 @@ const server = http.createServer(async (request, response) => {
 });
 
 const port = Number(process.env.PORT) || 4311;
-server.listen(port, async () => {
+async function start() {
   await connectDB();
-  console.log(`Orchestrator backend listening on http://localhost:${port}`);
+  store = useMongo ? new MongoJobStore() : new InMemoryJobStore();
+  repositoryStore = useMongo ? new MongoRepositoryStore() : new InMemoryRepositoryStore();
+  runner = new WorkerRunner({ store, bus });
+  queue.registerProcessor(async (job: { id: string; [key: string]: unknown }) => {
+    await runner.run(job);
+  });
+
+  server.listen(port, () => {
+    console.log(`Orchestrator backend listening on http://localhost:${port}`);
+  });
+}
+
+start().catch((error) => {
+  console.error("Failed to start orchestrator backend", error);
+  process.exitCode = 1;
 });
 
-function safeJson(rawBody) {
+function safeJson(rawBody: string): Record<string, unknown> {
   try {
     return JSON.parse(rawBody);
   } catch {

@@ -139,3 +139,29 @@ files:
 - apps/backend/src/services/*
 - apps/frontend/src/main.tsx
 - apps/worker/src/orchestrator/*
+
+### TASK-MVP3-008: Add Claude Management Agents option
+priority: medium
+type: orchestration
+risk: medium
+models: premium
+status: TODO
+description:
+Add an optional provider adapter that lets the orchestrator delegate planner, reviewer, debate, fixer, or management-supervisor roles to Claude Management Agents when enabled by repository policy.
+
+acceptance_criteria:
+- Claude Management Agents are disabled by default
+- Repository policy can allow or deny Claude Management Agents per agent role
+- Model routing can select Claude Management Agents only for approved roles
+- Agent run records show when Claude Management Agents are used
+- Cost estimate and premium justification are recorded before use
+- Fallback to the default model provider is explicit when Claude Management Agents are unavailable
+- Analyse https://platform.claude.com/docs/en/api/beta/skills/create
+    - Must create all skills by POST files skill.md !
+    
+files:
+- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
+- apps/backend/src/services/*
+- apps/frontend/src/main.tsx
+- docs/model-routing.md

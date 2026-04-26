@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from backlog import parse_backlog, read_backlog, select_next_task
+from backlog import ensure_active_backlog, select_next_task
 from events import emit, fail
 from planner import create_execution_plan
 from scanner import scan_repository
@@ -13,12 +13,11 @@ from git_ops import (
     is_git_repository,
     is_working_tree_clean,
     get_current_branch,
-    fetch_latest,
-    checkout_branch,
-    commit_changes,
-    push_branch,
+    get_changed_files,
+    filter_relevant_files,
     create_pull_request,
     generate_branch_name,
+    has_remote,
     safe_git_operation,
 )
 
@@ -31,14 +30,8 @@ def main() -> None:
 
     emit("task_selected", "Repository scanner and backlog parser started.", {"activeAgent": "repository_scanner"})
 
-    # Check if it's a git repo
     if not is_git_repository(repo_path):
         fail("Not a git repository.", {"status": "failed", "activeAgent": None})
-        sys.exit(1)
-
-    # Check for dirty working tree
-    if not is_working_tree_clean(repo_path):
-        fail("Repository has uncommitted changes. Please commit or stash them.", {"status": "blocked", "activeAgent": None})
         sys.exit(1)
 
     current_branch = get_current_branch(repo_path)
@@ -46,13 +39,28 @@ def main() -> None:
         emit("plan_created", f"On base branch '{base_branch}', fetching latest.", {"activeAgent": "planner"})
 
     try:
+        active_backlog = ensure_active_backlog(backlog_path)
         state.repo_summary = scan_repository(repo_path)
-        state.backlog_raw = read_backlog(backlog_path)
-        state.tasks = parse_backlog(state.backlog_raw)
+        state.backlog_raw = active_backlog.raw
+        state.tasks = active_backlog.tasks
     except FileNotFoundError as error:
         state.status = "blocked"
         state.errors.append(str(error))
         fail(str(error), {"status": "blocked", "activeAgent": None})
+
+    if active_backlog.archived_to or active_backlog.promoted_from:
+        emit(
+            "backlog_rotated",
+            (
+                f"Active backlog is {active_backlog.path.name}; "
+                f"promoted from {active_backlog.promoted_from.name if active_backlog.promoted_from else 'none'}."
+            ),
+            {"activeAgent": "backlog_parser"},
+        )
+
+    if not is_working_tree_clean(repo_path):
+        fail("Repository has uncommitted changes. Please commit or stash them before autonomous coding.", {"status": "blocked", "activeAgent": None})
+        sys.exit(1)
 
     emit(
         "plan_created",
@@ -66,7 +74,7 @@ def main() -> None:
     selected = select_next_task(state.tasks)
     if selected is None:
         state.status = "blocked"
-        fail("No actionable TODO task found in BACKLOG.md.", {"status": "blocked", "activeAgent": None})
+        fail(f"No actionable TODO task found in {active_backlog.path.name}.", {"status": "blocked", "activeAgent": None})
 
     state.selected_task = selected
     state.execution_plan = create_execution_plan(selected)
@@ -86,16 +94,17 @@ def main() -> None:
         },
     )
 
-    # Git operations: fetch, checkout branch, commit, push, PR
     branch_name = generate_branch_name(selected["id"], selected["title"])
 
-    # Fetch latest
+    if not has_remote(repo_path):
+        fail("No git remote named 'origin' is configured; refusing fetch, push, and PR creation.", {"status": "blocked", "activeAgent": None})
+        sys.exit(1)
+
     success, msg = safe_git_operation(repo_path, "fetch", base_branch=base_branch)
     if not success:
         fail(f"Failed to fetch: {msg}", {"status": "failed", "activeAgent": None})
         sys.exit(1)
 
-    # Checkout new branch
     success, msg = safe_git_operation(repo_path, "checkout", branch_name, create=True)
     if not success:
         fail(f"Failed to checkout branch: {msg}", {"status": "failed", "activeAgent": None})
@@ -103,20 +112,23 @@ def main() -> None:
 
     emit("branch_created", f"Created branch {branch_name}.", {"activeAgent": "git"})
 
-    # TODO: Real code edits would go here (coder agent)
-    # For now, we simulate a change by touching a file
-    # This is where the coder agent would modify files.
+    changed_files = get_changed_files(repo_path)
+    relevant_changed_files = filter_relevant_files(changed_files, state.relevant_files)
+    if not relevant_changed_files:
+        fail(
+            "No relevant implementation diff was produced; refusing to commit, push, or open a PR.",
+            {"status": "blocked", "activeAgent": None, "changedFiles": changed_files},
+        )
+        sys.exit(1)
 
-    # Commit changes
-    commit_msg = f"{selected['id']}: {selected['title']}\n\nSelected from BACKLOG.md"
-    success, commit_hash = safe_git_operation(repo_path, "commit", commit_msg)
+    commit_msg = f"feat({selected['id'].lower()}): {selected['title']}"
+    success, commit_hash = safe_git_operation(repo_path, "commit", commit_msg, files=relevant_changed_files)
     if not success:
         fail(f"Failed to commit: {commit_hash}", {"status": "failed", "activeAgent": None})
         sys.exit(1)
 
-    emit("changes_committed", f"Committed {commit_hash}.", {"activeAgent": "git"})
+    emit("changes_committed", f"Committed {commit_hash}.", {"activeAgent": "git", "changedFiles": relevant_changed_files})
 
-    # Push branch
     success, msg = safe_git_operation(repo_path, "push", branch_name)
     if not success:
         fail(f"Failed to push: {msg}", {"status": "failed", "activeAgent": None})
@@ -124,7 +136,6 @@ def main() -> None:
 
     emit("branch_pushed", f"Pushed {branch_name} to origin.", {"activeAgent": "git"})
 
-    # Create PR (placeholder)
     repo_name = os.environ.get("GITHUB_REPO", "unknown/repo")
     pr_body = f"""## Task: {selected['id']}
 
@@ -142,7 +153,11 @@ def main() -> None:
 ### Known limitations
 - MVP scaffold, real agents not yet enabled.
 """
-    pr = create_pull_request(repo_name, base_branch, branch_name, selected["title"], pr_body)
+    try:
+        pr = create_pull_request(repo_name, base_branch, branch_name, selected["title"], pr_body)
+    except RuntimeError as error:
+        fail(f"Failed to create PR: {error}", {"status": "failed", "activeAgent": None})
+        sys.exit(1)
 
     emit(
         "pr_created",

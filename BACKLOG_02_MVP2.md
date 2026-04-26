@@ -130,3 +130,27 @@ files:
 - apps/backend/src/domain/job.js
 - apps/backend/src/services/job-store.js
 - apps/frontend/src/main.tsx
+
+### TASK-MVP2-008: Add pre-PR LLM debate gate
+priority: high
+type: review
+risk: high
+models: premium
+status: TODO
+description:
+Before any branch is pushed or PR is opened, run a structured LLM debate between at least two independent reviewer agents. One agent defends that the implementation satisfies the selected task, while another challenges scope, missing acceptance criteria, regressions, unsafe Git behavior, fake/mocked success, and missing tests. The orchestrator then produces a final decision: `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
+
+acceptance_criteria:
+- Debate runs after implementation and tests, before push and PR creation
+- Challenger agent reviews actual diff, test output, selected task, changed files, and known limitations
+- Defender agent must cite concrete evidence from diff, tests, and acceptance criteria
+- Orchestrator records both arguments and final decision on the job
+- `NEEDS_FIXES` routes to Fixer Agent without opening PR
+- `BLOCKED` stops the job and explains human action needed
+- PR creation is allowed only after final debate decision is `APPROVED`
+
+files:
+- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
+- apps/backend/src/services/*
+- apps/frontend/src/main.tsx

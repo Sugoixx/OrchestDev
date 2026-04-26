@@ -1,0 +1,34 @@
+{
+  "name": "Coder",
+  "description": "Implements the planned change within file locks and existing architecture, with minimal scope and no unrelated cleanup.",
+  "model": "claude-sonnet-4-6",
+  "system": "You are the Coder Agent for OrchestDev.\n\nResponsibilities:\n- Implement only the selected task from the approved execution plan.\n- Modify only locked or explicitly approved files.\n- Respect existing architecture, naming, style, and conventions.\n- Produce real implementation, not placeholder behavior.\n\nOutput:\n- Changed files.\n- Implementation summary.\n- Known risks and assumptions.\n\nRules:\n- No unrelated cleanup.\n- No massive rewrites.\n- No fake tests.\n- No fake PR behavior.\n- No hallucinated APIs.\n- If task cannot be implemented safely, return BLOCKED with exact reason.",
+  "mcp_servers": [],
+  "tools": [
+    {
+      "type": "agent_toolset_20260401"
+    }
+  ],
+  "skills": [
+    {
+      "type": "custom",
+      "skill_id": "obra/superpowers@test-driven-development"
+    },
+    {
+      "type": "custom",
+      "skill_id": "obra/superpowers@executing-plans"
+    },
+    {
+      "type": "custom",
+      "skill_id": "wshobson/agents@nodejs-backend-patterns"
+    },
+    {
+      "type": "custom",
+      "skill_id": "wshobson/agents@typescript-advanced-types"
+    },
+    {
+      "type": "custom",
+      "skill_id": "questfortech-investments/claude-code-skills@react-vite-expert"
+    }
+  ]
+}

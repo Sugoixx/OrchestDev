@@ -324,3 +324,20 @@ Rules:
 - Before answering architecture or codebase questions, read graphify-out/GRAPH_REPORT.md for god nodes and community structure
 - If graphify-out/wiki/index.md exists, navigate it instead of reading raw files
 - After modifying code files in this session, run `graphify update .` to keep the graph current (AST-only, no API cost)
+
+---
+
+## Active backlog rotation - mandatory
+
+There must always be exactly one clean active backlog named `BACKLOG.md`.
+
+Rules:
+- Agents read `BACKLOG.md` first.
+- Split backlog files use `BACKLOG_XX_NAME.md` and are only a queue of future active backlogs.
+- When every task in `BACKLOG.md` is `COMPLETED` or `DONE`, archive it as `BACKLOG.finished.md`.
+- If `BACKLOG.finished.md` already exists, archive as `BACKLOG.finished.2.md`, then `BACKLOG.finished.3.md`, and so on.
+- After archiving the finished active backlog, promote the lowest numbered split backlog by renaming it to `BACKLOG.md`.
+- Example for the current project state: `BACKLOG_01_MVP1.md` becomes `BACKLOG.md`.
+- Do not leave a completed active backlog in place.
+- Do not let the worker run without an active `BACKLOG.md`.
+- Do not mark a task completed if the implementation uses mocks for required real behavior such as push or PR creation.

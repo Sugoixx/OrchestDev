@@ -116,8 +116,8 @@ export async function getJobStats(workspaceId?: string) {
 
   const [total, byStatus, byTrigger] = await Promise.all([
     Job.countDocuments(match),
-    Job.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } ]),
-    Job.aggregate([{ $match: match }, { $group: { _id: '$trigger', count: { $sum: 1 } } ]),
+    Job.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Job.aggregate([{ $match: match }, { $group: { _id: '$trigger', count: { $sum: 1 } } }]),
   ]);
 
   return {

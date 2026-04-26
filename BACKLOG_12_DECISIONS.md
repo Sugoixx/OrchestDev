@@ -149,3 +149,25 @@ acceptance_criteria:
 files:
 - apps/worker/src/orchestrator/*
 - docs/github-auth.md
+
+### TASK-DEC-009: Decide Claude Management Agents usage policy
+priority: high
+type: decision
+risk: high
+models: premium
+status: NEEDS_HUMAN_CLARIFICATION
+description:
+Decide whether Claude Management Agents are allowed in this orchestrator, which roles they can perform, and whether they are used only as supervisors/reviewers or also as planners/fixers.
+
+acceptance_criteria:
+- Allowed roles are listed, such as planner, reviewer, debate challenger, debate defender, fixer, or supervisor
+- Default behavior is documented as disabled or enabled per repository
+- Cost and premium usage policy is documented
+- Data sent to Claude Management Agents is scoped and audited
+- Follow-up implementation task references the chosen policy
+
+files:
+- docs/model-routing.md
+- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
+- CLAUDE.md
