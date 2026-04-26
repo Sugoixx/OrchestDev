@@ -277,3 +277,22 @@ Prefer small, auditable PRs.
 Never work directly on `main`.
 
 Never pretend success when the orchestrator is missing credentials, tests, repository state, or agent capability.
+
+## Current Configuration (2026-04-26)
+
+- Git repository initialized with initial commits
+- Dependencies installed for backend and frontend
+- Backend configured with `dotenv` (reads from root `.env`)
+- Backend port: **4311** (configured in `.env`)
+- Frontend port: **5174** (Vite auto-assigns if 5173 taken)
+- Frontend API base: `http://localhost:4311`
+- Dashboard accessible at: `http://localhost:5174`
+
+## Recent Changes
+
+- Added `dotenv` to backend dependencies
+- Configured backend to load `.env` from project root
+- Updated frontend `apiBase` to use port 4311
+- Created `.env` with working configuration
+- Backend and frontend both start successfully
+- Dashboard displays correctly with "No jobs yet" state

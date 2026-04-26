@@ -15,11 +15,28 @@ This first version is intentionally conservative: it does not run forever, does 
 
 ## Local Development
 
+Prerequisites: Node.js (v24+), Python 3.x
+
 ```powershell
-npm install
-npm run dev:backend
-npm run dev:frontend
+# Install dependencies
+cd apps/backend && npm install
+cd apps/frontend && npm install
+
+# Configure environment
+cp .env.example .env
+# Edit .env with your settings (ports, paths, secrets)
+
+# Start backend (default: http://localhost:4311)
+cd apps/backend && node src/server.js
+
+# Start frontend (default: http://localhost:5173 or next available)
+cd apps/frontend && npm run dev
 ```
+
+The backend uses `dotenv` to load configuration from the root `.env` file. Current defaults:
+- Backend: `http://localhost:4311`
+- Frontend: `http://localhost:5174` (or next available port)
+- API Base for frontend: `http://localhost:4311`
 
 The backend defaults to an in-memory queue and job store so the MVP can run before MongoDB, Redis, and BullMQ are connected.
 
