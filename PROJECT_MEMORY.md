@@ -19,8 +19,10 @@ The project is now a working MVP with:
 2. **TypeScript conversion**: Backend converted from JS to TS (strict mode)
 3. **MongoDB integration**: Created JobModel (Mongoose), MongoJobStore with in-memory fallback
 4. **BullMQ integration**: Created BullMQQueue with Redis connection and in-memory fallback, toggle via USE_BULLMQ env var
-5. **Documentation overhaul**: Rewrote CLAUDE.md (modular structure, patterns, workflows), created CLAUDE.postMVP.md (condensed), added .github/instructions/ (auto-loaded by applyTo pattern)
-6. **Server cleanup**: Replaced bloated server.ts with minimal version for this project, integrated MongoJobStore + BullMQQueue
+5. **Git operations in worker**: Implemented git_ops.py with repo checks, branch creation, commit, push, PR placeholder
+6. **Worker update**: Updated main.py to use real Git operations (fetch, checkout, commit, push, PR)
+7. **Documentation overhaul**: Rewrote CLAUDE.md (modular structure, patterns, workflows), created CLAUDE.postMVP.md (condensed), added .github/instructions/ (auto-loaded by applyTo pattern)
+8. **Server cleanup**: Replaced bloated server.ts with minimal version for this project, integrated MongoJobStore + BullMQQueue
 
 ## Important Files
 
