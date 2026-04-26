@@ -175,6 +175,63 @@ files:
             self.assertTrue(active_path.exists())
             self.assertFalse((root / "BACKLOG.finished.md").exists())
 
+    def test_skips_completed_numbered_backlogs_when_promoting(self):
+        with TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "BACKLOG.md").write_text("""
+# BACKLOG
+
+### TASK-001: Finished task
+priority: high
+risk: low
+status: DONE
+description:
+Already done.
+
+acceptance_criteria:
+- It works
+
+files:
+- src/*
+""", encoding="utf-8")
+            (root / "BACKLOG_00_FOUNDATION.md").write_text("""
+# BACKLOG 00
+
+### TASK-FND-001: Foundation task
+priority: high
+risk: low
+status: COMPLETED
+description:
+Already done.
+
+acceptance_criteria:
+- It works
+
+files:
+- foundation/*
+""", encoding="utf-8")
+            (root / "BACKLOG_02_MVP2.md").write_text("""
+# BACKLOG 02
+
+### TASK-MVP2-001: Next actionable task
+priority: high
+risk: low
+status: TODO
+description:
+Do the next task.
+
+acceptance_criteria:
+- It works
+
+files:
+- next/*
+""", encoding="utf-8")
+
+            active = ensure_active_backlog(root / "BACKLOG.md")
+
+            self.assertEqual(active.promoted_from.name, "BACKLOG_02_MVP2.md")
+            self.assertTrue((root / "BACKLOG_00_FOUNDATION.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

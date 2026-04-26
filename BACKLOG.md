@@ -1,208 +1,156 @@
-# BACKLOG 01 - MVP 1: WEBHOOK + BACKLOG + ONE TASK + PR
+# BACKLOG 02 - MVP 2: TEST AGENT + REVIEWER + FIX LOOP
 
 ## TODO
 
-### TASK-MVP1-001: Add repository configuration model
-priority: high
-type: feature
-risk: medium
-models: normal
-status: DONE
-description:
-Add a repository configuration record containing repo URL, local checkout path, default branch, GitHub auth reference, and enabled triggers.
-
-acceptance_criteria:
-- Backend can store and list configured repositories
-- Manual job creation can target a configured repository
-- Repo config does not store plaintext secrets
-
-files:
-- apps/backend/src/domain/*
-- apps/backend/src/services/*
-- apps/backend/src/server.js
-
-### TASK-MVP1-002: Persist GitHub webhook deliveries
+### TASK-MVP2-001: Detect test commands
 priority: high
 type: feature
 risk: medium
 models: normal
 status: TODO
 description:
-Store raw GitHub webhook metadata for audit and debugging.
+Detect available lint, build, and test commands from package manifests and common project files.
 
 acceptance_criteria:
-- GitHub delivery ID is stored
-- Event type and repository are stored
-- Duplicate delivery IDs are handled idempotently
-- Payload storage avoids leaking secrets
+- Node projects detect package manager and test scripts
+- Python projects detect unittest, pytest, or pyproject commands where possible
+- Detected commands are stored in orchestration state
 
 files:
-- apps/backend/src/services/github-webhook.js
-- apps/backend/src/services/*
-- apps/backend/src/server.js
-
-### TASK-MVP1-003: Add backlog update trigger detection
-priority: high
-type: feature
-risk: low
-models: normal
-status: TODO
-description:
-Detect whether a GitHub push touches `BACKLOG.md` or any `BACKLOG_*.md` file and use that to create a backlog-update job.
-
-acceptance_criteria:
-- Push touching `BACKLOG.md` creates backlog update trigger
-- Push touching `BACKLOG_01_MVP1.md` creates backlog update trigger
-- Push not touching backlog files can be ignored or classified separately
-
-files:
-- apps/backend/src/services/github-webhook.js
-- apps/backend/src/server.js
-
-### TASK-MVP1-004: Pass repo job payload to worker
-priority: high
-type: feature
-risk: medium
-models: normal
-status: TODO
-description:
-Pass repository path, trigger, base branch, selected backlog file, and job ID from backend to Python worker.
-
-acceptance_criteria:
-- Worker receives repo path from job payload
-- Worker receives base branch from repo config
-- Worker events include job context
-- Missing repo path fails clearly
-
-files:
-- apps/backend/src/services/worker-runner.js
-- apps/worker/src/orchestrator/main.py
-- apps/worker/src/orchestrator/state.py
-
-### TASK-MVP1-005: Implement safe Git sync
-priority: high
-type: feature
-risk: high
-models: premium
-status: TODO
-description:
-Implement worker logic to fetch the target repository, checkout the base branch, pull latest, and stop if the repository is dirty.
-
-acceptance_criteria:
-- Worker never works directly on a dirty checkout
-- Worker checks out configured base branch before branching
-- Git failures are reported as job failures
-- No destructive Git commands are used
-
-files:
-- apps/worker/src/orchestrator/*
-
-### TASK-MVP1-006: Generate safe task branch names
-priority: high
-type: feature
-risk: medium
-models: normal
-status: TODO
-description:
-Generate branch names using `feature/backlog-task-short-name` with sanitization for task titles.
-
-acceptance_criteria:
-- Branch names are lowercase and URL-safe
-- Branch names include task ID when available
-- Long names are truncated safely
-- Tests cover branch name generation
-
-files:
+- apps/worker/src/orchestrator/scanner.py
 - apps/worker/src/orchestrator/*
 - apps/worker/tests/*
 
-### TASK-MVP1-007: Implement Code Context Agent retrieval
+### TASK-MVP2-002: Implement Test Agent
 priority: high
 type: feature
 risk: medium
 models: normal
 status: TODO
 description:
-Retrieve only files relevant to the selected task based on declared backlog file globs and repository scanning.
+Run detected validation commands with timeouts and capture pass/fail results.
 
 acceptance_criteria:
-- Worker expands declared file globs safely
-- Worker avoids loading the entire repository by default
-- Missing files are reported without crashing unless required
+- Test command, exit code, duration, and summary are captured
+- Long-running commands time out
+- Failures are reported clearly
+- Commands are restricted to an allowlist
 
 files:
 - apps/worker/src/orchestrator/*
 
-### TASK-MVP1-008: Implement first real Coder Agent path
+### TASK-MVP2-003: Implement Reviewer Agent
 priority: high
 type: feature
 risk: high
-models: premium
+models: normal
 status: TODO
 description:
-Add a first real coding execution path that can modify files for a selected low-risk task while respecting file locks and scope.
+Inspect the actual diff and classify the review decision as `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
 
 acceptance_criteria:
-- Coder modifies only locked or explicitly approved files
-- Coder produces changed file list
-- Coder emits implementation summary
-- Placeholder implementations are not accepted
+- Reviewer reads actual git diff
+- Reviewer checks task acceptance criteria
+- Reviewer flags scope creep
+- Reviewer emits structured findings
 
 files:
 - apps/worker/src/orchestrator/*
 
-### TASK-MVP1-009: Implement Git commit and push
+### TASK-MVP2-004: Add acceptance criteria checker
+priority: high
+type: feature
+risk: medium
+models: normal
+status: TODO
+description:
+Compare the implementation against the selected task's acceptance criteria and include results in review output.
+
+acceptance_criteria:
+- Each acceptance criterion has pass/fail/unknown status
+- Unknown criteria require reviewer attention
+- Failed criteria block commit or PR
+
+files:
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP2-005: Implement Fixer Agent loop
 priority: high
 type: feature
 risk: high
-models: premium
+models: normal
 status: TODO
 description:
-Stage only relevant changed files, create a conventional commit, and push the task branch.
+Apply minimal fixes based only on reviewer findings or test failures, then rerun validation up to three times.
 
 acceptance_criteria:
-- Empty diffs do not commit
-- Only relevant files are staged
-- Commit message follows required format
-- Push failures are reported clearly
+- Fix loop stops after `max_fix_iterations`
+- Fixer does not expand task scope
+- Fix iteration count is stored and displayed
+- Persistent failure blocks PR creation
+
+files:
+- apps/worker/src/orchestrator/*
+- apps/frontend/src/main.tsx
+
+### TASK-MVP2-006: Run Reviewer and Test Agent in parallel
+priority: medium
+type: orchestration
+risk: medium
+models: normal
+status: TODO
+description:
+After implementation, run review and tests concurrently when they do not share write locks.
+
+acceptance_criteria:
+- Reviewer is read-only
+- Test Agent is read-only except test artifacts
+- Orchestrator waits for both results
+- Any failure routes to Fixer Agent
 
 files:
 - apps/worker/src/orchestrator/*
 
-### TASK-MVP1-010: Open GitHub pull request
-priority: high
-type: feature
-risk: high
-models: premium
-status: TODO
-description:
-Open a GitHub PR for the pushed branch with task reference, changed files, tests, review status, known limitations, and reviewer notes.
-
-acceptance_criteria:
-- PR URL is stored on the job
-- PR body includes selected task
-- PR body includes tests run
-- PR is not opened if validation is blocked
-
-files:
-- apps/worker/src/orchestrator/*
-- apps/backend/src/services/*
-
-### TASK-MVP1-011: Emit final required job report
+### TASK-MVP2-007: Store validation results on backend job
 priority: medium
 type: feature
 risk: low
 models: normal
 status: TODO
 description:
-Make the worker emit the final status block required by the orchestrator spec.
+Persist test and review summaries on the job so the dashboard can display them after reload.
 
 acceptance_criteria:
-- Final report includes status, task, branch, changed files, tests, review, commit, PR, and notes
-- Backend stores final report
-- Dashboard can display final report
+- Job stores test results
+- Job stores review result
+- SSE updates include latest validation status
+- Dashboard renders stored results
 
 files:
-- apps/worker/src/orchestrator/main.py
+- apps/backend/src/domain/job.js
+- apps/backend/src/services/job-store.js
+- apps/frontend/src/main.tsx
+
+### TASK-MVP2-008: Add pre-PR LLM debate gate
+priority: high
+type: review
+risk: high
+models: premium
+status: TODO
+description:
+Before any branch is pushed or PR is opened, run a structured LLM debate between at least two independent reviewer agents. One agent defends that the implementation satisfies the selected task, while another challenges scope, missing acceptance criteria, regressions, unsafe Git behavior, fake/mocked success, and missing tests. The orchestrator then produces a final decision: `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
+
+acceptance_criteria:
+- Debate runs after implementation and tests, before push and PR creation
+- Challenger agent reviews actual diff, test output, selected task, changed files, and known limitations
+- Defender agent must cite concrete evidence from diff, tests, and acceptance criteria
+- Orchestrator records both arguments and final decision on the job
+- `NEEDS_FIXES` routes to Fixer Agent without opening PR
+- `BLOCKED` stops the job and explains human action needed
+- PR creation is allowed only after final debate decision is `APPROVED`
+
+files:
+- apps/worker/src/orchestrator/*
 - apps/backend/src/domain/*
+- apps/backend/src/services/*
 - apps/frontend/src/main.tsx

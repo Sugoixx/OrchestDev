@@ -75,6 +75,16 @@ Additional Skills.sh references used by specialist agents:
 - `vercel-labs/skills@find-skills`
 - `wshobson/agents@nodejs-backend-patterns`
 - `xixu-me/skills@github-actions-docs`
+npx skills add --claude -y anthropics/skills@webapp-testing
+npx skills add --claude -y anthropics/skills@internal-comms
+npx skills add --claude -y currents-dev/playwright-best-practices-skill@playwright-best-practices
+npx skills add --claude -y github/awesome-copilot@git-commit
+npx skills add --claude -y juliusbrussee/caveman@caveman-review
+npx skills add --claude -y mattpocock/skills@grill-me
+npx skills add --claude -y questfortech-investments/claude-code-skills@react-vite-expert
+npx skills add --claude -y vercel-labs/skills@find-skills
+npx skills add --claude -y wshobson/agents@nodejs-backend-patterns
+npx skills add --claude -y xixu-me/skills@github-actions-docs
 
 ## Shared Git Environment
 

@@ -82,13 +82,21 @@ def discover_next_backlog(repo_path: Path) -> Path | None:
     candidates: list[tuple[int, str, Path]] = []
     for candidate in repo_path.glob("BACKLOG_*.md"):
         match = SPLIT_BACKLOG.match(candidate.name)
-        if match:
+        if match and not numbered_backlog_completed(candidate):
             candidates.append((int(match.group("order")), candidate.name, candidate))
 
     if not candidates:
         return None
 
     return sorted(candidates)[0][2]
+
+
+def numbered_backlog_completed(path: Path) -> bool:
+    try:
+        tasks = parse_backlog(path.read_text(encoding="utf-8"))
+    except OSError:
+        return False
+    return all_tasks_completed(tasks)
 
 
 def next_archive_path(active_path: Path) -> Path:

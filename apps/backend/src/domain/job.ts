@@ -8,7 +8,15 @@ export const JobStatus = Object.freeze({
   BLOCKED: "blocked"
 });
 
-export function createJob({ trigger, repo, payload = {} }) {
+export function createJob({
+  trigger,
+  repo,
+  payload = {}
+}: {
+  trigger: string;
+  repo: string;
+  payload?: Record<string, unknown>;
+}) {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),
@@ -25,6 +33,7 @@ export function createJob({ trigger, repo, payload = {} }) {
     tests: [],
     review: null,
     prUrl: null,
+    finalReport: null,
     events: [
       {
         at: now,
@@ -37,7 +46,7 @@ export function createJob({ trigger, repo, payload = {} }) {
   };
 }
 
-export function appendJobEvent(job, event) {
+export function appendJobEvent(job: any, event: any) {
   const nextEvent = {
     at: new Date().toISOString(),
     ...event

@@ -1,0 +1,126 @@
+# Skill ID Mapping File
+# This file maps local skill names to their API skill IDs after uploading to Claude API
+# Format: { "local-skill-name": { "skill_id": "skill_01JAbcdefghijklmnopqrstuvw", ... } }
+
+{
+  "brainstorming": {
+    "skill_id": "PLACEHOLDER_skill_01_brainstorming",
+    "display_title": "brainstorming",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\brainstorming",
+    "files_count": 8
+  },
+  "caveman-review": {
+    "skill_id": "PLACEHOLDER_skill_02_caveman-review",
+    "display_title": "caveman-review",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\caveman-review",
+    "files_count": 1
+  },
+  "find-skills": {
+    "skill_id": "PLACEHOLDER_skill_03_find-skills",
+    "display_title": "find-skills",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\find-skills",
+    "files_count": 1
+  },
+  "finishing-a-development-branch": {
+    "skill_id": "PLACEHOLDER_skill_04_finishing-a-development-branch",
+    "display_title": "finishing-a-development-branch",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\finishing-a-development-branch",
+    "files_count": 1
+  },
+  "frontend-design": {
+    "skill_id": "PLACEHOLDER_skill_05_frontend-design",
+    "display_title": "frontend-design",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\frontend-design",
+    "files_count": 1
+  },
+  "gdpr-data-handling": {
+    "skill_id": "PLACEHOLDER_skill_06_gdpr-data-handling",
+    "display_title": "gdpr-data-handling",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\gdpr-data-handling",
+    "files_count": 1
+  },
+  "git-commit": {
+    "skill_id": "PLACEHOLDER_skill_07_git-commit",
+    "display_title": "git-commit",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\git-commit",
+    "files_count": 1
+  },
+  "grill-me": {
+    "skill_id": "PLACEHOLDER_skill_08_grill-me",
+    "display_title": "grill-me",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\grill-me",
+    "files_count": 1
+  },
+  "internal-comms": {
+    "skill_id": "PLACEHOLDER_skill_09_internal-comms",
+    "display_title": "internal-comms",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\internal-comms",
+    "files_count": 1
+  },
+  "nodejs-backend-patterns": {
+    "skill_id": "PLACEHOLDER_skill_10_nodejs-backend-patterns",
+    "display_title": "nodejs-backend-patterns",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\nodejs-backend-patterns",
+    "files_count": 1
+  },
+  "playwright-best-practices": {
+    "skill_id": "PLACEHOLDER_skill_11_playwright-best-practices",
+    "display_title": "playwright-best-practices",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\playwright-best-practices",
+    "files_count": 1
+  },
+  "react-vite-expert": {
+    "skill_id": "PLACEHOLDER_skill_12_react-vite-expert",
+    "display_title": "react-vite-expert",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\react-vite-expert",
+    "files_count": 1
+  },
+  "receiving-code-review": {
+    "skill_id": "PLACEHOLDER_skill_13_receiving-code-review",
+    "display_title": "receiving-code-review",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\receiving-code-review",
+    "files_count": 1
+  },
+  "requesting-code-review": {
+    "skill_id": "PLACEHOLDER_skill_14_requesting-code-review",
+    "display_title": "requesting-code-review",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\requesting-code-review",
+    "files_count": 1
+  },
+  "subagent-driven-development": {
+    "skill_id": "PLACEHOLDER_skill_15_subagent-driven-development",
+    "display_title": "subagent-driven-development",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\subagent-driven-development",
+    "files_count": 1
+  },
+  "test-driven-development": {
+    "skill_id": "PLACEHOLDER_skill_16_test-driven-development",
+    "display_title": "test-driven-development",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\test-driven-development",
+    "files_count": 1
+  },
+  "typescript-advanced-types": {
+    "skill_id": "PLACEHOLDER_skill_17_typescript-advanced-types",
+    "display_title": "typescript-advanced-types",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\typescript-advanced-types",
+    "files_count": 1
+  },
+  "using-git-worktrees": {
+    "skill_id": "PLACEHOLDER_skill_18_using-git-worktrees",
+    "display_title": "using-git-worktrees",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\using-git-worktrees",
+    "files_count": 1
+  },
+  "verification-before-completion": {
+    "skill_id": "PLACEHOLDER_skill_19_verification-before-completion",
+    "display_title": "verification-before-completion",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\verification-before-completion",
+    "files_count": 1
+  },
+  "webapp-testing": {
+    "skill_id": "PLACEHOLDER_skill_20_webapp-testing",
+    "display_title": "webapp-testing",
+    "local_path": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\webapp-testing",
+    "files_count": 1
+  }
+}

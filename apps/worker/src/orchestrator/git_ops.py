@@ -96,6 +96,21 @@ def fetch_latest(repo_path: Path, base_branch: str = "main") -> None:
     )
 
 
+def sync_base_branch(repo_path: Path, base_branch: str = "main") -> None:
+    """Fetch, checkout, and fast-forward the configured base branch."""
+    if not has_remote(repo_path):
+        raise RuntimeError("No git remote named 'origin' is configured.")
+    fetch_latest(repo_path, base_branch)
+    checkout_branch(repo_path, base_branch)
+    subprocess.run(
+        ["git", "pull", "--ff-only", "origin", base_branch],
+        cwd=str(repo_path),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
 def checkout_branch(repo_path: Path, branch: str, create: bool = False) -> None:
     """Checkout a branch, optionally creating it."""
     cmd = ["git", "checkout"]
@@ -198,9 +213,10 @@ def create_pull_request(repo: str, base: str, head: str, title: str, body: str) 
 
 def generate_branch_name(task_id: str, task_title: str) -> str:
     """Generate a safe branch name from task info."""
-    safe_title = re.sub(r"[^a-z0-9_-]+", "-", task_title.lower()).strip("-")[:50]
+    safe_title = re.sub(r"[^a-z0-9_-]+", "-", task_title.lower()).strip("-")
     safe_task_id = re.sub(r"[^a-z0-9_-]+", "-", task_id.lower()).strip("-")
-    return f"feature/{safe_task_id}-{safe_title}".rstrip("-")
+    branch = f"feature/{safe_task_id}-{safe_title}".rstrip("-")
+    return branch[:96].rstrip("-")
 
 
 def safe_git_operation(repo_path: Path, operation: str, *args, **kwargs) -> tuple[bool, str]:
@@ -212,6 +228,9 @@ def safe_git_operation(repo_path: Path, operation: str, *args, **kwargs) -> tupl
             return is_working_tree_clean(repo_path), ""
         if operation == "fetch":
             fetch_latest(repo_path, kwargs.get("base_branch", "main"))
+            return True, ""
+        if operation == "sync_base":
+            sync_base_branch(repo_path, kwargs.get("base_branch", "main"))
             return True, ""
         if operation == "checkout":
             checkout_branch(repo_path, args[0], create=kwargs.get("create", False))

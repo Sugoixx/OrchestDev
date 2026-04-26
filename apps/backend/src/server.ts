@@ -11,12 +11,20 @@ import { MongoJobStore } from "./services/MongoJobStore.js";
 import { InMemoryJobStore } from "./services/job-store.js";
 import { MongoRepositoryStore } from "./services/MongoRepositoryStore.js";
 import { InMemoryRepositoryStore } from "./services/repository-store.js";
+import { MongoGitHubWebhookDeliveryStore } from "./services/MongoGitHubWebhookDeliveryStore.js";
+import { InMemoryGitHubWebhookDeliveryStore } from "./services/github-webhook-store.js";
 import { InMemoryQueue } from "./services/queue.js";
 import { BullMQQueue } from "./services/BullMQQueue.js";
 import { WorkerRunner } from "./services/worker-runner.js";
 import { EventBus } from "./services/event-bus.js";
 import { createJob } from "./domain/job.js";
 import { repositoryJobPayload, type RepositoryConfigInput } from "./domain/repository.js";
+import {
+  deliveryIdFromHeaders,
+  parseGitHubTrigger,
+  sanitizeGitHubPayload,
+  verifyGitHubSignature
+} from "./services/github-webhook.js";
 import mongoose from "mongoose";
 
 const MONGO_URL = process.env.MONGO_URL || "mongodb://localhost:27017/orchestdev";
@@ -37,6 +45,7 @@ const queue = process.env.USE_BULLMQ === "true" ? new BullMQQueue() : new InMemo
 const bus = new EventBus();
 let store: MongoJobStore | InMemoryJobStore;
 let repositoryStore: MongoRepositoryStore | InMemoryRepositoryStore;
+let webhookDeliveryStore: MongoGitHubWebhookDeliveryStore | InMemoryGitHubWebhookDeliveryStore;
 let runner: WorkerRunner;
 
 function sendJson(response: ServerResponse, status: number, body: unknown) {
@@ -159,11 +168,47 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === "POST" && url.pathname === "/webhooks/github") {
     const rawBody = await readBody(request);
-    const payload = rawBody ? JSON.parse(rawBody) : {};
-    // TODO: verify GitHub signature
-    const trigger = { trigger: "github_push", repo: payload.repository?.full_name || "unknown" };
-    const job = await createAndQueueJob({ ...trigger, payload });
-    return sendJson(response, 202, { job });
+    const signature = headerValue(request.headers["x-hub-signature-256"]);
+    const verified = verifyGitHubSignature({
+      secret: process.env.GITHUB_WEBHOOK_SECRET || "",
+      body: rawBody,
+      signature
+    });
+
+    if (!verified) {
+      return sendJson(response, 401, { error: "Invalid GitHub signature" });
+    }
+
+    const payload = rawBody ? safeJson(rawBody) : {};
+    const trigger = parseGitHubTrigger(request.headers, payload);
+    const sanitizedPayload = sanitizeGitHubPayload(payload);
+    const eventType = headerValue(request.headers["x-github-event"]) || "unknown";
+    const deliveryId = deliveryIdFromHeaders(request.headers, rawBody);
+    const recorded = await webhookDeliveryStore.record({
+      deliveryId,
+      eventType,
+      repository: trigger.repo || "unknown",
+      trigger: trigger.trigger,
+      payload: sanitizedPayload
+    });
+
+    if (recorded.duplicate) {
+      return sendJson(response, 200, {
+        duplicate: true,
+        delivery: recorded.delivery
+      });
+    }
+
+    const job = await createAndQueueJob({
+      trigger: trigger.trigger,
+      repo: trigger.repo || "unknown",
+      payload: {
+        ...sanitizedPayload,
+        changedFiles: trigger.changedFiles,
+        githubDeliveryId: deliveryId
+      }
+    });
+    return sendJson(response, 202, { job, delivery: recorded.delivery });
   }
 
   return sendJson(response, 404, { error: "Not found" });
@@ -174,6 +219,9 @@ async function start() {
   await connectDB();
   store = useMongo ? new MongoJobStore() : new InMemoryJobStore();
   repositoryStore = useMongo ? new MongoRepositoryStore() : new InMemoryRepositoryStore();
+  webhookDeliveryStore = useMongo
+    ? new MongoGitHubWebhookDeliveryStore()
+    : new InMemoryGitHubWebhookDeliveryStore();
   runner = new WorkerRunner({ store, bus });
   queue.registerProcessor(async (job: { id: string; [key: string]: unknown }) => {
     await runner.run(job);
@@ -195,4 +243,8 @@ function safeJson(rawBody: string): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+function headerValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
 }

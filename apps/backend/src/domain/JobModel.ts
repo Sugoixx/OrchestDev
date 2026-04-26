@@ -1,7 +1,6 @@
-import mongoose, { Schema, model, Types } from "mongoose";
+import { Schema, model } from "mongoose";
 
 export interface IJob {
-  _id?: Types.ObjectId;
   id: string;
   trigger: string;
   repo: string;
@@ -16,12 +15,11 @@ export interface IJob {
   tests: string[];
   review: Record<string, unknown> | null;
   prUrl: string | null;
+  finalReport: string | null;
   events: Array<{ at: string; type: string; message: string; patch?: Record<string, unknown> }>;
   createdAt: string;
   updatedAt: string;
 }
-
-export interface IJobDocument extends IJob, mongoose.Document {}
 
 const JobSchema = new Schema<IJob>(
   {
@@ -44,6 +42,7 @@ const JobSchema = new Schema<IJob>(
     tests: { type: [String], default: [] },
     review: { type: Schema.Types.Mixed, default: null },
     prUrl: { type: String, default: null },
+    finalReport: { type: String, default: null },
     events: {
       type: [
         {

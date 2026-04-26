@@ -31,14 +31,15 @@ export class MongoJobStore {
     if (!job) return null;
 
     const updated = appendJobEvent(job, event);
+    const { events, ...fields } = updated;
     const doc = await JobModel.findOneAndUpdate(
       { id },
       {
         $set: {
-          ...updated,
+          ...fields,
           updatedAt: new Date().toISOString()
         },
-        $push: { events: updated.events[updated.events.length - 1] }
+        $push: { events: events[events.length - 1] }
       },
       { new: true, lean: true }
     );

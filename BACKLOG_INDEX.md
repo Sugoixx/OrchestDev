@@ -4,10 +4,13 @@ This project uses split backlog files so the orchestrator can select small, safe
 
 ## Files
 
-- `BACKLOG.md`: current active backlog used by the worker. It is promoted from the next numbered split backlog when the previous active backlog is finished.
-- `BACKLOG_00_FOUNDATION.md`: repository, environment, CI, deployment foundations.
-- `BACKLOG_01_MVP1.md`: promoted to `BACKLOG.md` on 2026-04-26.
-- `BACKLOG_02_MVP2.md`: test agent, reviewer agent, fix loop.
+- `BACKLOG.md`: current active backlog used by the worker. Currently promoted from `BACKLOG_02_MVP2.md` on 2026-04-26.
+- `BACKLOG.finished.md`: archived initial foundation/current-state backlog.
+- `BACKLOG.finished.2.md`: archived completed MVP 1 backlog.
+- `BACKLOG.finished.3.md`: archived completed foundation split backlog.
+- `BACKLOG_00_FOUNDATION.md`: completed and archived.
+- `BACKLOG_01_MVP1.md`: completed and archived.
+- `BACKLOG_02_MVP2.md`: promoted to `BACKLOG.md` on 2026-04-26.
 - `BACKLOG_03_MVP3.md`: async multi-agent execution, Redis/BullMQ, model routing.
 - `BACKLOG_04_MVP4.md`: live React dashboard.
 - `BACKLOG_05_MVP5.md`: controlled permanent auto-run.

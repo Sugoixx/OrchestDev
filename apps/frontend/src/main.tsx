@@ -32,6 +32,7 @@ type Job = {
   tests: string[];
   review: { decision?: string; notes?: string } | null;
   prUrl: string | null;
+  finalReport: string | null;
   events: JobEvent[];
   updatedAt: string;
 };
@@ -242,6 +243,10 @@ function JobDetails({ job }: { job: Job }) {
             </article>
           ))}
         </section>
+      </CollapsiblePanel>
+
+      <CollapsiblePanel title="Final Report" count={job.finalReport ? 1 : 0}>
+        {job.finalReport ? <pre className="finalReport">{job.finalReport}</pre> : <p className="muted">No final report emitted yet.</p>}
       </CollapsiblePanel>
     </div>
   );
