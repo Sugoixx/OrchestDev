@@ -1,156 +1,167 @@
-# BACKLOG 02 - MVP 2: TEST AGENT + REVIEWER + FIX LOOP
+# BACKLOG 03 - MVP 3: ASYNC MULTI-AGENT + MODEL ROUTING
 
 ## TODO
 
-### TASK-MVP2-001: Detect test commands
+### TASK-MVP3-001: Add BullMQ queue adapter
+priority: high
+type: infrastructure
+risk: medium
+models: normal
+status: TODO
+description:
+Add a Redis/BullMQ queue implementation while preserving the existing in-memory queue for local MVP development.
+
+acceptance_criteria:
+- Queue adapter is selected by environment variable
+- In-memory queue remains available
+- Failed worker launches mark jobs failed
+- Redis connection issues are reported clearly
+
+files:
+- apps/backend/src/services/queue.js
+- apps/backend/src/services/*
+- .env.example
+- README.md
+
+### TASK-MVP3-002: Add agent run records
 priority: high
 type: feature
 risk: medium
 models: normal
 status: TODO
 description:
-Detect available lint, build, and test commands from package manifests and common project files.
+Track each agent invocation with role, model tier, start/end time, cost estimate, status, and result.
 
 acceptance_criteria:
-- Node projects detect package manager and test scripts
-- Python projects detect unittest, pytest, or pyproject commands where possible
-- Detected commands are stored in orchestration state
+- Agent run records are linked to jobs
+- Active agent is derived from agent run state
+- Failed agents include error messages
+- Dashboard can show agent history
 
 files:
-- apps/worker/src/orchestrator/scanner.py
-- apps/worker/src/orchestrator/*
-- apps/worker/tests/*
-
-### TASK-MVP2-002: Implement Test Agent
-priority: high
-type: feature
-risk: medium
-models: normal
-status: TODO
-description:
-Run detected validation commands with timeouts and capture pass/fail results.
-
-acceptance_criteria:
-- Test command, exit code, duration, and summary are captured
-- Long-running commands time out
-- Failures are reported clearly
-- Commands are restricted to an allowlist
-
-files:
-- apps/worker/src/orchestrator/*
-
-### TASK-MVP2-003: Implement Reviewer Agent
-priority: high
-type: feature
-risk: high
-models: normal
-status: TODO
-description:
-Inspect the actual diff and classify the review decision as `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
-
-acceptance_criteria:
-- Reviewer reads actual git diff
-- Reviewer checks task acceptance criteria
-- Reviewer flags scope creep
-- Reviewer emits structured findings
-
-files:
-- apps/worker/src/orchestrator/*
-
-### TASK-MVP2-004: Add acceptance criteria checker
-priority: high
-type: feature
-risk: medium
-models: normal
-status: TODO
-description:
-Compare the implementation against the selected task's acceptance criteria and include results in review output.
-
-acceptance_criteria:
-- Each acceptance criterion has pass/fail/unknown status
-- Unknown criteria require reviewer attention
-- Failed criteria block commit or PR
-
-files:
-- apps/worker/src/orchestrator/*
-
-### TASK-MVP2-005: Implement Fixer Agent loop
-priority: high
-type: feature
-risk: high
-models: normal
-status: TODO
-description:
-Apply minimal fixes based only on reviewer findings or test failures, then rerun validation up to three times.
-
-acceptance_criteria:
-- Fix loop stops after `max_fix_iterations`
-- Fixer does not expand task scope
-- Fix iteration count is stored and displayed
-- Persistent failure blocks PR creation
-
-files:
-- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
+- apps/backend/src/services/*
 - apps/frontend/src/main.tsx
 
-### TASK-MVP2-006: Run Reviewer and Test Agent in parallel
-priority: medium
-type: orchestration
+### TASK-MVP3-003: Implement file lock manager
+priority: high
+type: feature
+risk: high
+models: normal
+status: TODO
+description:
+Add file-level locks so two writer agents cannot modify the same file concurrently.
+
+acceptance_criteria:
+- Locks include file path, owner agent, job ID, and timestamp
+- Conflicting write attempts are serialized or rejected
+- Read-only agents do not require write locks
+- Stale locks can be released safely
+
+files:
+- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
+
+### TASK-MVP3-004: Implement model routing policy
+priority: high
+type: feature
 risk: medium
 models: normal
 status: TODO
 description:
-After implementation, run review and tests concurrently when they do not share write locks.
+Route agent tasks to free, normal, or premium model tiers using the project policy.
 
 acceptance_criteria:
-- Reviewer is read-only
-- Test Agent is read-only except test artifacts
-- Orchestrator waits for both results
-- Any failure routes to Fixer Agent
+- Repo scanning uses free/normal tier
+- Planning uses normal tier by default
+- Premium requires internal justification
+- Model tier is stored on each agent run
 
 files:
 - apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
 
-### TASK-MVP2-007: Store validation results on backend job
+### TASK-MVP3-005: Add premium model justification logging
 priority: medium
-type: feature
+type: audit
 risk: low
 models: normal
 status: TODO
 description:
-Persist test and review summaries on the job so the dashboard can display them after reload.
+Log why premium model usage is justified before any premium agent run.
 
 acceptance_criteria:
-- Job stores test results
-- Job stores review result
-- SSE updates include latest validation status
-- Dashboard renders stored results
+- Premium agent runs require justification text
+- Justification appears in job events
+- Missing justification blocks premium run
 
 files:
-- apps/backend/src/domain/job.js
-- apps/backend/src/services/job-store.js
-- apps/frontend/src/main.tsx
+- apps/worker/src/orchestrator/*
+- apps/backend/src/domain/*
 
-### TASK-MVP2-008: Add pre-PR LLM debate gate
-priority: high
-type: review
-risk: high
+### TASK-MVP3-006: Add budget controls
+priority: medium
+type: safety
+risk: medium
+models: normal
+status: TODO
+description:
+Add per-job and per-repository estimated cost limits.
+
+acceptance_criteria:
+- Job stops before exceeding configured budget
+- Estimated cost is updated during agent runs
+- Dashboard displays estimated cost and budget status
+
+files:
+- apps/backend/src/domain/*
+- apps/backend/src/services/*
+- apps/frontend/src/main.tsx
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP3-007: Add cancellation support
+priority: medium
+type: feature
+risk: medium
+models: normal
+status: TODO
+description:
+Allow a running job to be cancelled from the dashboard or API.
+
+acceptance_criteria:
+- Backend exposes cancel endpoint
+- Worker receives cancellation signal
+- Job status becomes cancelled or blocked
+- No commit or PR occurs after cancellation
+
+files:
+- apps/backend/src/server.js
+- apps/backend/src/services/*
+- apps/frontend/src/main.tsx
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP3-008: Add Claude Management Agents option
+priority: medium
+type: orchestration
+risk: medium
 models: premium
 status: TODO
 description:
-Before any branch is pushed or PR is opened, run a structured LLM debate between at least two independent reviewer agents. One agent defends that the implementation satisfies the selected task, while another challenges scope, missing acceptance criteria, regressions, unsafe Git behavior, fake/mocked success, and missing tests. The orchestrator then produces a final decision: `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
+Add an optional provider adapter that lets the orchestrator delegate planner, reviewer, debate, fixer, or management-supervisor roles to Claude Management Agents when enabled by repository policy.
 
 acceptance_criteria:
-- Debate runs after implementation and tests, before push and PR creation
-- Challenger agent reviews actual diff, test output, selected task, changed files, and known limitations
-- Defender agent must cite concrete evidence from diff, tests, and acceptance criteria
-- Orchestrator records both arguments and final decision on the job
-- `NEEDS_FIXES` routes to Fixer Agent without opening PR
-- `BLOCKED` stops the job and explains human action needed
-- PR creation is allowed only after final debate decision is `APPROVED`
-
+- Claude Management Agents are disabled by default
+- Repository policy can allow or deny Claude Management Agents per agent role
+- Model routing can select Claude Management Agents only for approved roles
+- Agent run records show when Claude Management Agents are used
+- Cost estimate and premium justification are recorded before use
+- Fallback to the default model provider is explicit when Claude Management Agents are unavailable
+- Analyse https://platform.claude.com/docs/en/api/beta/skills/create
+    - Must create all skills by POST files skill.md !
+    
 files:
 - apps/worker/src/orchestrator/*
 - apps/backend/src/domain/*
 - apps/backend/src/services/*
 - apps/frontend/src/main.tsx
+- docs/model-routing.md
