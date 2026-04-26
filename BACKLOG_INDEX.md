@@ -1,0 +1,33 @@
+# BACKLOG INDEX
+
+This project uses split backlog files so the orchestrator can select small, safe batches.
+
+## Files
+
+- `BACKLOG.md`: current short backlog used by the MVP worker.
+- `BACKLOG_00_FOUNDATION.md`: repository, environment, CI, deployment foundations.
+- `BACKLOG_01_MVP1.md`: webhook, backlog parsing, one task, branch, commit, PR.
+- `BACKLOG_02_MVP2.md`: test agent, reviewer agent, fix loop.
+- `BACKLOG_03_MVP3.md`: async multi-agent execution, Redis/BullMQ, model routing.
+- `BACKLOG_04_MVP4.md`: live React dashboard.
+- `BACKLOG_05_MVP5.md`: controlled permanent auto-run.
+- `BACKLOG_06_SECURITY.md`: secrets, shell safety, repository boundaries, auditability.
+- `BACKLOG_07_BACKEND.md`: backend-specific implementation tasks.
+- `BACKLOG_08_WORKER.md`: Python/LangGraph worker tasks.
+- `BACKLOG_09_FRONTEND.md`: frontend-specific tasks.
+- `BACKLOG_10_DOCS.md`: documentation tasks.
+- `BACKLOG_11_TESTS.md`: test coverage tasks.
+- `BACKLOG_12_DECISIONS.md`: product/architecture decisions requiring human confirmation.
+
+## Selection Guidance
+
+Prefer tasks in this order for implementation:
+
+1. Foundation tasks that unblock local development.
+2. MVP 1 tasks that make one complete manual job possible.
+3. Backend and worker tasks needed by MVP 1.
+4. MVP 2 validation tasks.
+5. Dashboard expansion.
+6. Permanent automation only after safety controls exist.
+
+Avoid selecting tasks from `BACKLOG_12_DECISIONS.md` automatically. Those require human direction.

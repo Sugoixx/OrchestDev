@@ -1,0 +1,99 @@
+# BACKLOG 00 - FOUNDATION
+
+## TODO
+
+### TASK-FND-001: Initialize or connect Git repository
+priority: high
+type: infrastructure
+risk: medium
+models: free
+status: TODO
+description:
+Initialize this workspace as a Git repository or connect it to the intended remote repository so branches, commits, and PRs can exist.
+
+acceptance_criteria:
+- `git status` works in the workspace
+- Default branch is confirmed
+- Remote origin is configured if this project should push to GitHub
+- Existing scaffold files are preserved
+
+files:
+- .
+
+### TASK-FND-002: Confirm base branch configuration
+priority: high
+type: configuration
+risk: low
+models: free
+status: TODO
+description:
+Confirm whether the default base branch is `main` or another branch and expose it through environment configuration.
+
+acceptance_criteria:
+- Base branch can be configured via environment variable
+- Worker state uses the configured base branch
+- Documentation mentions the default branch assumption
+
+files:
+- .env.example
+- README.md
+- apps/worker/src/orchestrator/state.py
+
+### TASK-FND-003: Add real environment configuration
+priority: high
+type: configuration
+risk: low
+models: normal
+status: TODO
+description:
+Expand environment configuration for backend, worker, GitHub, MongoDB, Redis, and dashboard API URL.
+
+acceptance_criteria:
+- `.env.example` lists all required variables
+- README explains local setup
+- Missing required production config fails clearly
+
+files:
+- .env.example
+- README.md
+- apps/backend/src/server.js
+- apps/backend/src/services/*
+
+### TASK-FND-004: Add CI workflow
+priority: medium
+type: infrastructure
+risk: low
+models: normal
+status: TODO
+description:
+Add a basic CI workflow that runs backend syntax checks, Python worker tests, and frontend build once dependencies are installed.
+
+acceptance_criteria:
+- CI runs on pull requests
+- Worker unit tests are executed
+- Backend JavaScript syntax checks are executed
+- Frontend build is executed if dependencies are installed
+
+files:
+- .github/workflows/*
+- package.json
+- apps/frontend/package.json
+- apps/worker/pyproject.toml
+
+### TASK-FND-005: Define deployment topology
+priority: medium
+type: documentation
+risk: low
+models: free
+status: TODO
+description:
+Document where backend, frontend, worker, MongoDB, and Redis will run in production.
+
+acceptance_criteria:
+- Deployment components are listed
+- Required ports and services are documented
+- Local development remains separate from production assumptions
+
+files:
+- README.md
+- docs/*

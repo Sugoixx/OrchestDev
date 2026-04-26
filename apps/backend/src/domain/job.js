@@ -1,0 +1,52 @@
+import crypto from "node:crypto";
+
+export const JobStatus = Object.freeze({
+  QUEUED: "queued",
+  RUNNING: "running",
+  COMPLETED: "completed",
+  FAILED: "failed",
+  BLOCKED: "blocked"
+});
+
+export function createJob({ trigger, repo, payload = {} }) {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    trigger,
+    repo,
+    payload,
+    status: JobStatus.QUEUED,
+    selectedTask: null,
+    activeAgent: null,
+    modelUsed: null,
+    estimatedCostUsd: 0,
+    lockedFiles: [],
+    changedFiles: [],
+    tests: [],
+    review: null,
+    prUrl: null,
+    events: [
+      {
+        at: now,
+        type: "job_started",
+        message: `Processing started for repository ${repo || "unknown"}.`
+      }
+    ],
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+export function appendJobEvent(job, event) {
+  const nextEvent = {
+    at: new Date().toISOString(),
+    ...event
+  };
+
+  return {
+    ...job,
+    ...event.patch,
+    events: [...job.events, nextEvent],
+    updatedAt: nextEvent.at
+  };
+}

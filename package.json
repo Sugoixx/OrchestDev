@@ -1,0 +1,16 @@
+{
+  "name": "async-coding-orchestrator",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Event-driven multi-agent coding orchestrator MVP.",
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend"
+  ],
+  "scripts": {
+    "dev:backend": "node apps/backend/src/server.js",
+    "dev:frontend": "npm --workspace apps/frontend run dev",
+    "test:worker": "python -m unittest discover apps/worker/tests",
+    "test": "npm run test:worker"
+  }
+}

@@ -1,0 +1,132 @@
+# BACKLOG 02 - MVP 2: TEST AGENT + REVIEWER + FIX LOOP
+
+## TODO
+
+### TASK-MVP2-001: Detect test commands
+priority: high
+type: feature
+risk: medium
+models: normal
+status: TODO
+description:
+Detect available lint, build, and test commands from package manifests and common project files.
+
+acceptance_criteria:
+- Node projects detect package manager and test scripts
+- Python projects detect unittest, pytest, or pyproject commands where possible
+- Detected commands are stored in orchestration state
+
+files:
+- apps/worker/src/orchestrator/scanner.py
+- apps/worker/src/orchestrator/*
+- apps/worker/tests/*
+
+### TASK-MVP2-002: Implement Test Agent
+priority: high
+type: feature
+risk: medium
+models: normal
+status: TODO
+description:
+Run detected validation commands with timeouts and capture pass/fail results.
+
+acceptance_criteria:
+- Test command, exit code, duration, and summary are captured
+- Long-running commands time out
+- Failures are reported clearly
+- Commands are restricted to an allowlist
+
+files:
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP2-003: Implement Reviewer Agent
+priority: high
+type: feature
+risk: high
+models: normal
+status: TODO
+description:
+Inspect the actual diff and classify the review decision as `APPROVED`, `NEEDS_FIXES`, or `BLOCKED`.
+
+acceptance_criteria:
+- Reviewer reads actual git diff
+- Reviewer checks task acceptance criteria
+- Reviewer flags scope creep
+- Reviewer emits structured findings
+
+files:
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP2-004: Add acceptance criteria checker
+priority: high
+type: feature
+risk: medium
+models: normal
+status: TODO
+description:
+Compare the implementation against the selected task's acceptance criteria and include results in review output.
+
+acceptance_criteria:
+- Each acceptance criterion has pass/fail/unknown status
+- Unknown criteria require reviewer attention
+- Failed criteria block commit or PR
+
+files:
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP2-005: Implement Fixer Agent loop
+priority: high
+type: feature
+risk: high
+models: normal
+status: TODO
+description:
+Apply minimal fixes based only on reviewer findings or test failures, then rerun validation up to three times.
+
+acceptance_criteria:
+- Fix loop stops after `max_fix_iterations`
+- Fixer does not expand task scope
+- Fix iteration count is stored and displayed
+- Persistent failure blocks PR creation
+
+files:
+- apps/worker/src/orchestrator/*
+- apps/frontend/src/main.tsx
+
+### TASK-MVP2-006: Run Reviewer and Test Agent in parallel
+priority: medium
+type: orchestration
+risk: medium
+models: normal
+status: TODO
+description:
+After implementation, run review and tests concurrently when they do not share write locks.
+
+acceptance_criteria:
+- Reviewer is read-only
+- Test Agent is read-only except test artifacts
+- Orchestrator waits for both results
+- Any failure routes to Fixer Agent
+
+files:
+- apps/worker/src/orchestrator/*
+
+### TASK-MVP2-007: Store validation results on backend job
+priority: medium
+type: feature
+risk: low
+models: normal
+status: TODO
+description:
+Persist test and review summaries on the job so the dashboard can display them after reload.
+
+acceptance_criteria:
+- Job stores test results
+- Job stores review result
+- SSE updates include latest validation status
+- Dashboard renders stored results
+
+files:
+- apps/backend/src/domain/job.js
+- apps/backend/src/services/job-store.js
+- apps/frontend/src/main.tsx
