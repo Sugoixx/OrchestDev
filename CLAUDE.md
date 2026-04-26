@@ -13,15 +13,43 @@ mais contrôlée.
 
 ```
 apps/
-  backend/          Node.js ESM — API HTTP, webhooks, SSE, job store, queue
-  frontend/         React 19 + Vite 7 — dashboard de monitoring
-  worker/           Python 3.11+ + LangGraph — agents d'orchestration
+├── backend/                    # Node.js + TypeScript strict (ESM)
+│   ├── src/
+│   │   ├── server.ts           # Point d'entrée HTTP + SSE
+│   │   ├── domain/            # Modèles de domaine (ex: job.ts)
+│   │   ├── services/          # Services métier (job-store, queue, worker-runner, etc.)
+│   │   └── config/           # Env, DB, JWT, logger (à venir)
+│   ├── tsconfig.json
+│   └── package.json
+├── frontend/                   # React 19 + TypeScript + Vite 7
+│   ├── src/
+│   │   ├── main.tsx          # Entry point React
+│   │   ├── components/       # Composants réutilisables (à créer)
+│   │   ├── modules/          # Fonctionnalités par module (dashboard, jobs, etc.)
+│   │   ├── lib/              # API client, utils
+│   │   └── hooks/            # Custom hooks (à venir)
+│   ├── tsconfig.json
+│   └── package.json
+└── worker/                    # Python 3.11+ + LangGraph
+    ├── src/orchestrator/
+    │   ├── main.py           # Entry point worker
+    │   ├── state.py          # État partagé LangGraph
+    │   ├── backlog.py        # Parser BACKLOG.md
+    │   ├── planner.py        # Planificateur d'exécution
+    │   ├── scanner.py        # Scanner de repo
+    │   └── events.py        # Événements worker
+    ├── tests/
+    └── pyproject.toml
+
+# Racine
 BACKLOG.md          Backlog court utilisé par le worker MVP
 BACKLOG_*.md        Backlogs détaillés par domaine
 PROJECT_MEMORY.md   Mémoire du projet (état, décisions, historique)
 README.md           Guide de démarrage local
+CLAUDE.md           Instructions pour Copilot
 .env                Variables d'environnement (non versionné)
 .env.example        Template des variables d'environnement
+package.json        Workspaces npm (backend, frontend)
 ```
 
 ---
@@ -84,18 +112,20 @@ python -m unittest discover apps/worker/tests
 ## Conventions de code
 
 ### Backend (Node.js ESM + TypeScript strict)
-- `"type": "module"` dans `package.json` — imports `.js` obligatoires
-- **TypeScript strict** (à migrer depuis le JS pur actuel)
-- `dotenv` chargé en premier dans `server.js` avec chemin absolu vers `.env` racine
+- `"type": "module"` dans `package.json` — imports `.js` obligatoires (même en TS)
+- **TypeScript strict** activé (`tsconfig.json` présent)
+- `dotenv` chargé en premier dans `server.ts` avec chemin absolu vers `.env` racine
 - Pas de `any` — utiliser `unknown` + type guards
 - Mongoose : interfaces `I{Model}` + `I{Model}Document`, toujours `timestamps: true`, indexer `workspaceId`
 - Toujours gérer les erreurs HTTP avec `sendJson(response, status, body)`
+- Structure modulaire : `domain/`, `services/`, `config/` (à venir)
 
 ### Frontend (React + Vite + TypeScript strict)
 - TypeScript strict, pas de `any`
 - Pas de framework CSS pour l'instant — CSS custom dans `styles.css`
 - `apiBase` lu depuis `import.meta.env.VITE_API_BASE` avec fallback `http://localhost:4311`
-- Composants dans `src/` — pas de sous-dossiers tant que le projet est petit
+- Composants dans `src/components/`, modules dans `src/modules/`
+- Lib API dans `src/lib/`, hooks dans `src/hooks/` (à créer)
 
 ### Worker (Python 3.11+)
 - LangGraph pour l'orchestration des agents
@@ -158,7 +188,110 @@ python -m unittest discover apps/worker/tests
 - Ne PAS prétendre qu'une tâche est terminée si les tests échouent
 - Ne PAS ignorer une erreur de démarrage backend/frontend
 
+---
 
+## Architecture & Patterns
+
+### Backend — Module pattern (à venir)
+
+Chaque fonctionnalité sera un module autonome (inspiré de LesPetitsMarmailles) :
+
+```
+apps/backend/src/
+├── server.ts              # Point d'entrée HTTP + SSE
+├── config/                # Env, DB, JWT, logger
+│   ├── env.ts            # Validation variables (Zod)
+│   ├── database.ts       # MongoDB connection (Mongoose)
+│   └── logger.ts        # Winston logger
+├── modules/              # Modules métier
+│   └── [module]/
+│       ├── [name].routes.ts
+│       ├── [name].controller.ts
+│       ├── [name].service.ts
+│       └── [name].schema.ts  # Zod validation
+├── shared/               # Utilitaires partagés
+│   ├── middlewares/      # auth.middleware, error.middleware
+│   └── utils/
+└── types/                # Types TypeScript globaux
+```
+
+### Frontend — Module pattern
+
+```
+apps/frontend/src/
+├── App.tsx               # Router + providers
+├── main.tsx              # Entry point
+├── components/           # Composants réutilisables
+├── modules/              # Fonctionnalités par module
+│   └── [module]/
+│       ├── pages/        # Pages de route
+│       ├── components/   # Composants spécifiques
+│       └── index.ts
+├── lib/                  # API client, utils
+├── hooks/                # Custom hooks
+└── contexts/             # State global (si nécessaire)
+```
+
+### Worker — Agent pattern
+
+Chaque agent = un node LangGraph dans `src/orchestrator/` :
+- `scanner.py` → scan repo
+- `backlog.py` → parse BACKLOG.md
+- `planner.py` → planifie
+- `coder.py` → (à venir) modifie le code
+- `tester.py` → (à venir) lance les tests
+- `reviewer.py` → (à venir) review le diff
+
+---
+
+## Common Workflows
+
+### Ajouter un nouveau module backend
+
+1. Créer `apps/backend/src/modules/[module]/`
+2. Ajouter `[module].routes.ts`, `controller`, `service`, `schema`
+3. Enregistrer dans le routeur principal
+
+### Ajouter une nouvelle route API
+
+1. Créer/modifier le fichier de route dans `modules/`
+2. Ajouter la logique dans le controller → service
+3. Valider avec Zod schema
+4. Tester avec `curl` ou frontend
+
+### Lancer les tests
+
+```powershell
+# Backend (à venir)
+cd apps/backend && npm test
+
+# Frontend (à venir)
+cd apps/frontend && npm test
+
+# Worker
+npm run test:worker
+```
+
+### Ajouter un nouvel agent worker
+
+1. Créer un nouveau fichier dans `apps/worker/src/orchestrator/`
+2. L'ajouter comme node dans le graphe LangGraph (`main.py`)
+3. Définir l'état dans `state.py`
+4. Tester en mode `blocked` d'abord
+
+---
+
+## Important Notes
+
+1. **TypeScript strict** : Pas de `any`, utiliser `unknown` + type guards
+2. **Imports `.js`** : Même en TypeScript, écrire `import x from './file.js'`
+3. **dotenv** : Toujours charger avant tout autre import dans `server.ts`
+4. **MongoDB** : Utiliser Mongoose avec `timestamps: true` et index `workspaceId`
+5. **Git** : Ne jamais travailler sur `master`, toujours `feature/...`
+6. **Sécurité** : Ne jamais logger de secrets, valider les chemins repo
+7. **Mode blocked** : Le worker ne modifie rien sans configuration explicite
+
+---
 
 ## graphify
 
