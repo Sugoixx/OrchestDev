@@ -74,21 +74,22 @@ priority: medium
 type: infrastructure
 risk: low
 models: normal
-status: TODO
+status: COMPLETED
+completed: 2026-04-26
 description:
 Add a basic CI workflow that runs backend syntax checks, Python worker tests, and frontend build once dependencies are installed.
 
 acceptance_criteria:
-- CI runs on pull requests
-- Worker unit tests are executed
-- Backend TypeScript checks are executed
-- Frontend build is executed if dependencies are installed
+- CI runs on push/PR to master ✅
+- Worker unit tests are executed ✅
+- Backend TypeScript checks are executed ✅
+- Frontend build is executed ✅
 
 files:
-- .github/workflows/*
-- package.json
-- apps/backend/package.json
-- apps/frontend/package.json
+- .github/workflows/ci.yml (new)
+- package.json (updated with ci:backend, ci:frontend, build:frontend)
+
+note: Completed 2026-04-26. Added ci.yml with backend TS check, worker pytest, frontend build.
 - apps/worker/pyproject.toml
 
 ### TASK-FND-005: Define deployment topology
