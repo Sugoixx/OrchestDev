@@ -1,4 +1,4 @@
-import http from 'node:http';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { InMemoryJobStore } from './services/job-store.js';
 import { InMemoryQueue } from './services/queue.js';
 import { WorkerRunner } from './services/worker-runner.js';
@@ -11,9 +11,9 @@ const queue = new InMemoryQueue();
 const bus = new EventBus();
 const runner = new WorkerRunner({ store, bus });
 
-queue.registerProcessor((job) => runner.run(job));
+queue.registerProcessor((job: { id: string; [key: string]: unknown }) => runner.run(job));
 
-function sendJson(response, status, body) {
+function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
@@ -23,15 +23,23 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-async function readBody(request) {
-  const chunks = [];
+async function readBody(request: IncomingMessage) {
+  const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function createAndQueueJob({ trigger, repo, payload }) {
+async function createAndQueueJob({
+  trigger,
+  repo,
+  payload
+}: {
+  trigger: string;
+  repo: string;
+  payload: Record<string, unknown>;
+}) {
   const job = await store.create(createJob({ trigger, repo, payload }));
   bus.publish({ jobId: job.id, event: job.events[0], job });
   await queue.enqueue(job);
@@ -39,7 +47,7 @@ async function createAndQueueJob({ trigger, repo, payload }) {
 }
 
 const server = http.createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://' + request.headers.host);
+  const url = new URL(request.url || '/', 'http://' + (request.headers.host || 'localhost'));
 
   if (request.method === 'OPTIONS') {
     return sendJson(response, 204, {});
@@ -68,10 +76,13 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === 'POST' && url.pathname === '/jobs/run-task') {
     const rawBody = await readBody(request);
-    const payload = rawBody ? JSON.parse(rawBody) : {};
+    const payload = rawBody ? safeJson(rawBody) : {};
     const job = await createAndQueueJob({
-      trigger: payload.trigger || 'manual_dashboard_action',
-      repo: payload.repo || 'local',
+      trigger:
+        typeof payload.trigger === 'string' && payload.trigger.trim()
+          ? payload.trigger.trim()
+          : 'manual_dashboard_action',
+      repo: typeof payload.repo === 'string' && payload.repo.trim() ? payload.repo.trim() : 'local',
       payload
     });
     return sendJson(response, 202, { job });
@@ -79,7 +90,7 @@ const server = http.createServer(async (request, response) => {
 
   if (request.method === 'POST' && url.pathname === '/webhooks/github') {
     const rawBody = await readBody(request);
-    const payload = rawBody ? JSON.parse(rawBody) : {};
+    const payload = rawBody ? safeJson(rawBody) : {};
     // TODO: verify GitHub signature
     const trigger = { trigger: 'github_push', repo: payload.repository?.full_name || 'unknown' };
     const job = await createAndQueueJob({ ...trigger, payload });
@@ -92,3 +103,11 @@ const server = http.createServer(async (request, response) => {
 server.listen(PORT, () => {
   console.log('Orchestrator backend listening on http://localhost:' + PORT);
 });
+
+function safeJson(rawBody: string): Record<string, unknown> {
+  try {
+    return JSON.parse(rawBody);
+  } catch {
+    return {};
+  }
+}
