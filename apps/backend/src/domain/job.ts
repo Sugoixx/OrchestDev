@@ -31,7 +31,10 @@ export function createJob({
     lockedFiles: [],
     changedFiles: [],
     tests: [],
+    testResults: null,
     review: null,
+    debateResult: null,
+    fixIterations: 0,
     prUrl: null,
     finalReport: null,
     events: [

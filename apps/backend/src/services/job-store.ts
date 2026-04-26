@@ -1,9 +1,17 @@
 import { appendJobEvent } from "../domain/job.js";
 
-export class InMemoryJobStore {
-  #jobs = new Map();
+type JobRecord = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  events: unknown[];
+  [key: string]: any;
+};
 
-  async create(job) {
+export class InMemoryJobStore {
+  #jobs = new Map<string, JobRecord>();
+
+  async create(job: JobRecord) {
     this.#jobs.set(job.id, job);
     return job;
   }
@@ -12,11 +20,11 @@ export class InMemoryJobStore {
     return [...this.#jobs.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async get(id) {
+  async get(id: string) {
     return this.#jobs.get(id) || null;
   }
 
-  async update(id, patch) {
+  async update(id: string, patch: Partial<JobRecord>) {
     const job = await this.get(id);
     if (!job) {
       return null;
@@ -31,7 +39,7 @@ export class InMemoryJobStore {
     return updated;
   }
 
-  async addEvent(id, event) {
+  async addEvent(id: string, event: Record<string, unknown>) {
     const job = await this.get(id);
     if (!job) {
       return null;

@@ -3,17 +3,21 @@ from __future__ import annotations
 import os
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from coder import apply_coder_operations
 from backlog import ensure_active_backlog, select_next_task
 from context import retrieve_code_context
+from debate import run_debate_gate
 from events import emit, fail
+from fixer import apply_fixer_iteration
 from planner import create_execution_plan
 from report import build_final_report
+from reviewer import review_diff
 from scanner import scan_repository
 from state import OrchestratorState
-from validation import review_diff, run_test_commands, summarize_test_results
+from validation import run_test_commands, summarize_test_results
 from git_ops import (
     is_git_repository,
     is_working_tree_clean,
@@ -165,28 +169,122 @@ def main() -> None:
 
     test_commands = normalize_string_list(payload.get("testCommands")) or state.repo_summary.get("likely_commands", [])
     state.test_commands = test_commands
-    test_results = run_test_commands(repo_path, test_commands)
-    state.test_results = test_results
-    test_summary = summarize_test_results(test_results)
-    emit(
-        "tests_running",
-        "Validation commands completed.",
-        {
-            "activeAgent": "reviewer",
-            "tests": test_summary,
-            "testResults": test_results,
-        },
-    )
-    if not test_results["passed"]:
-        fail("Validation failed; refusing commit, push, and PR creation.", {"status": "failed", "activeAgent": None, "tests": test_summary})
-        sys.exit(1)
+    acceptance_evidence = payload.get("acceptanceEvidence") if isinstance(payload.get("acceptanceEvidence"), dict) else {}
+    fixer_operations = payload.get("fixerOperations") if isinstance(payload.get("fixerOperations"), list) else []
+    max_fix_iterations = int(payload.get("maxFixIterations", state.max_fix_iterations))
 
-    review = review_diff(changed_files, relevant_changed_files)
-    state.review_result = review
-    emit("review_started", review["notes"], {"activeAgent": "reviewer", "review": review})
-    if review["decision"] != "APPROVED":
-        fail("Review did not approve the diff; refusing commit, push, and PR creation.", {"status": "blocked", "activeAgent": None, "review": review})
-        sys.exit(1)
+    debate_result: dict | None = None
+    test_results: dict = {"passed": False, "results": []}
+    test_summary: list[str] = []
+    review: dict = {"decision": "BLOCKED", "notes": "Validation did not run."}
+
+    while True:
+        changed_files = get_changed_files(repo_path)
+        relevant_changed_files = filter_relevant_files(changed_files, state.relevant_files)
+        if not relevant_changed_files:
+            fail(
+                "No relevant implementation diff was produced; refusing to commit, push, or open a PR.",
+                {"status": "blocked", "activeAgent": None, "changedFiles": changed_files},
+            )
+            sys.exit(1)
+
+        test_results, review = run_parallel_validation(
+            repo_path=repo_path,
+            task=selected,
+            changed_files=changed_files,
+            relevant_changed_files=relevant_changed_files,
+            test_commands=test_commands,
+            acceptance_evidence=acceptance_evidence,
+            timeout_seconds=int(payload.get("testTimeoutSeconds", 120)),
+        )
+        state.test_results = test_results
+        state.review_result = review
+        test_summary = summarize_test_results(test_results)
+
+        emit(
+            "validation_completed",
+            "Test Agent and Reviewer Agent completed.",
+            {
+                "activeAgent": "debate_judge",
+                "tests": test_summary,
+                "testResults": test_results,
+                "review": review,
+                "fixIterations": state.fix_iterations,
+            },
+        )
+
+        if test_results["passed"] and review["decision"] == "APPROVED":
+            debate_result = run_debate_gate(
+                repo_path=repo_path,
+                task=selected,
+                changed_files=relevant_changed_files,
+                test_results=test_results,
+                review=review,
+                known_limitations=["MVP coder path applies explicit locked file operations from the job payload."],
+            )
+            emit(
+                "debate_completed",
+                f"Pre-PR debate decision: {debate_result['decision']}.",
+                {
+                    "activeAgent": "git" if debate_result["decision"] == "APPROVED" else "fixer",
+                    "debateResult": debate_result,
+                    "fixIterations": state.fix_iterations,
+                },
+            )
+            if debate_result["decision"] == "APPROVED":
+                break
+            if debate_result["decision"] == "BLOCKED":
+                fail(
+                    "Pre-PR debate blocked the job; refusing push and PR creation.",
+                    {"status": "blocked", "activeAgent": None, "debateResult": debate_result},
+                )
+                sys.exit(1)
+
+        if state.fix_iterations >= max_fix_iterations:
+            fail(
+                "Validation still fails after maximum fixer iterations; refusing commit, push, and PR creation.",
+                {
+                    "status": "failed",
+                    "activeAgent": None,
+                    "tests": test_summary,
+                    "review": review,
+                    "debateResult": debate_result,
+                    "fixIterations": state.fix_iterations,
+                },
+            )
+            sys.exit(1)
+
+        try:
+            fix_result = apply_fixer_iteration(
+                repo_path,
+                fixer_operations,
+                state.fix_iterations,
+                state.relevant_files,
+            )
+        except RuntimeError as error:
+            fail(
+                str(error),
+                {
+                    "status": "blocked",
+                    "activeAgent": None,
+                    "tests": test_summary,
+                    "review": review,
+                    "debateResult": debate_result,
+                    "fixIterations": state.fix_iterations,
+                },
+            )
+            sys.exit(1)
+
+        state.fix_iterations += 1
+        emit(
+            "fixes_required",
+            f"Fixer applied iteration {state.fix_iterations}: {fix_result.summary}.",
+            {
+                "activeAgent": "test_agent",
+                "changedFiles": get_changed_files(repo_path),
+                "fixIterations": state.fix_iterations,
+            },
+        )
 
     commit_msg = f"feat({selected['id'].lower()}): {selected['title']}"
     success, commit_hash = safe_git_operation(repo_path, "commit", commit_msg, files=relevant_changed_files)
@@ -219,6 +317,11 @@ Decision: {review['decision']}
 
 {review['notes']}
 
+### Debate
+Decision: {debate_result['decision'] if debate_result else 'not run'}
+
+{debate_result['judge'] if debate_result else 'No debate result recorded.'}
+
 ### Known limitations
 - MVP coder path applies explicit locked file operations from the job payload.
 """
@@ -236,6 +339,8 @@ Decision: {review['decision']}
             "status": "completed",
             "activeAgent": None,
             "review": review,
+            "debateResult": debate_result,
+            "fixIterations": state.fix_iterations,
             "finalReport": build_final_report(
                 status="job_completed",
                 task=selected,
@@ -245,10 +350,36 @@ Decision: {review['decision']}
                 review=review,
                 commit=commit_hash,
                 pr_url=pr["url"],
-                notes=["MVP coder path used explicit locked operations."],
+                notes=[
+                    "MVP coder path used explicit locked operations.",
+                    f"Pre-PR debate decision: {debate_result['decision'] if debate_result else 'not run'}.",
+                ],
             ),
         },
     )
+
+
+def run_parallel_validation(
+    *,
+    repo_path: Path,
+    task: dict,
+    changed_files: list[str],
+    relevant_changed_files: list[str],
+    test_commands: list[str],
+    acceptance_evidence: dict,
+    timeout_seconds: int,
+) -> tuple[dict, dict]:
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        tests_future = executor.submit(run_test_commands, repo_path, test_commands, timeout_seconds)
+        review_future = executor.submit(
+            review_diff,
+            repo_path,
+            task,
+            changed_files,
+            relevant_changed_files,
+            acceptance_evidence,
+        )
+        return tests_future.result(), review_future.result()
 
 
 def load_job_payload() -> dict:

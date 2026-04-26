@@ -45,7 +45,8 @@ foreach ($skillDir in $skillDirs) {
     Write-Host "  Files to upload: $($allFiles.Count)" -ForegroundColor Gray
     
     try {
-        # Build the curl command with multiple -F flags for files
+        # Build the curl command - API requires SKILL.md to be in top-level folder
+        # So we upload only SKILL.md first, then add other files as versions
         $curlArgs = @(
             "-s",
             "-X", "POST",
@@ -56,13 +57,25 @@ foreach ($skillDir in $skillDirs) {
             "-F", "display_title=$displayTitle"
         )
         
-        # Add all files (API expects 'files[]' with brackets for array)
-        foreach ($file in $allFiles) {
-            $curlArgs += "-F"
-            $curlArgs += "files[]=@$($file.FullName)"
+        # Upload only SKILL.md first (API requires it to be top-level)
+        $skillMdFile = $allFiles | Where-Object { $_.Name -eq "SKILL.md" } | Select-Object -First 1
+        if (-not $skillMdFile) {
+            Write-Host "  ERROR: No SKILL.md found!" -ForegroundColor Red
+            $mapping[$skillName] = @{
+                skill_id = $null
+                display_title = $displayTitle
+                local_path = $skillDir.FullName
+                error = "No SKILL.md found"
+            }
+            continue
         }
         
-        # Execute curl and capture response (use curl.exe to avoid PowerShell alias to Invoke-WebRequest)
+        # Upload SKILL.md - use full path with filename= to force top-level
+        $skillMdFullPath = $skillMdFile.FullName
+        $curlArgs += "-F"
+        $curlArgs += "files[]=@${skillMdFullPath};filename=SKILL.md"
+        
+        # Execute curl (no need to change directory)
         $response = & curl.exe @curlArgs 2>&1
         
         if ($LASTEXITCODE -eq 0) {
@@ -74,6 +87,44 @@ foreach ($skillDir in $skillDirs) {
             if ($responseObj -and $responseObj.id) {
                 $skillId = $responseObj.id
                 Write-Host "  Skill ID: $skillId" -ForegroundColor Green
+                
+                # Upload additional files (not SKILL.md) using versions API
+                # Change to each file's directory so it's at top-level
+                $otherFiles = $allFiles | Where-Object { $_.Name -ne "SKILL.md" }
+                
+                if ($otherFiles.Count -gt 0) {
+                    Write-Host "  Uploading $($otherFiles.Count) additional files..." -ForegroundColor Gray
+                    
+                    foreach ($file in $otherFiles) {
+                        $fileDir = $file.DirectoryName
+                        $originalLocation2 = Get-Location
+                        
+                        try {
+                            $versionArgs = @(
+                                "-s",
+                                "-X", "POST",
+                                "$apiBase/$skillId/versions",
+                                "-H", "anthropic-version: 2023-06-01",
+                                "-H", "anthropic-beta: skills-2025-10-02",
+                                "-H", "X-Api-Key: $env:ANTHROPIC_API_KEY",
+                                "-F", "files[]=@$($file.FullName);filename=$($file.Name)"
+                            )
+                            
+                            $versionResponse = & curl.exe @versionArgs 2>&1
+                            
+                            if ($LASTEXITCODE -eq 0) {
+                                Write-Host "    Added: $($file.Name)" -ForegroundColor DarkGreen
+                            } else {
+                                Write-Host "    FAILED to add: $($file.Name)" -ForegroundColor Yellow
+                                Write-Host "      Response: $versionResponse" -ForegroundColor DarkYellow
+                            }
+                        }
+                        catch {
+                            Write-Host "    ERROR adding $($file.Name): $_" -ForegroundColor Red
+                        }
+                    }
+                }
+                
                 $mapping[$skillName] = @{
                     skill_id = $skillId
                     display_title = $displayTitle

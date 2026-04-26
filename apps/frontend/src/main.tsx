@@ -30,7 +30,10 @@ type Job = {
   lockedFiles: string[];
   changedFiles: string[];
   tests: string[];
+  testResults: { passed?: boolean; results?: Array<{ command: string; passed: boolean; duration_ms?: number; stderr?: string }> } | null;
   review: { decision?: string; notes?: string } | null;
+  debateResult: { decision?: string; defender?: string; challenger?: string; judge?: string } | null;
+  fixIterations: number;
   prUrl: string | null;
   finalReport: string | null;
   events: JobEvent[];
@@ -205,6 +208,7 @@ function JobDetails({ job }: { job: Job }) {
         <Metric label="Model" value={job.modelUsed || "Pending"} tone="green" />
         <Metric label="Cost" value={`$${job.estimatedCostUsd.toFixed(4)}`} tone="amber" />
         <Metric label="Review" value={job.review?.decision || "Pending"} tone="pink" />
+        <Metric label="Fixes" value={String(job.fixIterations || 0)} tone="cyan" />
       </section>
 
       <CollapsiblePanel title="Task Packet" eyebrow="inline backlog context" defaultOpen>
@@ -223,7 +227,7 @@ function JobDetails({ job }: { job: Job }) {
 
       <div className="panelGrid">
         <CollapsiblePanel title="Tests" count={job.tests.length}>
-          <TokenList items={job.tests} empty="No test commands reported yet." />
+          <TestsBlock job={job} />
         </CollapsiblePanel>
 
         <CollapsiblePanel title="Review + PR" count={job.prUrl ? 1 : 0}>
@@ -247,6 +251,10 @@ function JobDetails({ job }: { job: Job }) {
 
       <CollapsiblePanel title="Final Report" count={job.finalReport ? 1 : 0}>
         {job.finalReport ? <pre className="finalReport">{job.finalReport}</pre> : <p className="muted">No final report emitted yet.</p>}
+      </CollapsiblePanel>
+
+      <CollapsiblePanel title="Pre-PR Debate" count={job.debateResult ? 1 : 0}>
+        <DebateBlock job={job} />
       </CollapsiblePanel>
     </div>
   );
@@ -315,6 +323,44 @@ function ReviewBlock({ job }: { job: Job }) {
       </div>
       {job.review?.notes ? <p>{job.review.notes}</p> : <p className="muted">No reviewer notes yet.</p>}
       {job.prUrl ? <a href={job.prUrl}>{job.prUrl}</a> : <code>PR not created</code>}
+    </div>
+  );
+}
+
+function TestsBlock({ job }: { job: Job }) {
+  const results = job.testResults?.results || [];
+  if (results.length === 0) {
+    return <TokenList items={job.tests} empty="No test commands reported yet." />;
+  }
+
+  return (
+    <div className="testResultList">
+      {results.map((result) => (
+        <article className={`testResult ${result.passed ? "passed" : "failed"}`} key={result.command}>
+          <strong>{result.command}</strong>
+          <span>{result.passed ? "passed" : "failed"} / {result.duration_ms || 0}ms</span>
+          {result.stderr ? <code>{result.stderr}</code> : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function DebateBlock({ job }: { job: Job }) {
+  const debate = job.debateResult;
+  if (!debate) {
+    return <p className="muted">No pre-PR debate result yet.</p>;
+  }
+
+  return (
+    <div className="reviewBlock">
+      <div className="reviewDecision">
+        <span>Decision</span>
+        <strong>{debate.decision || "Pending"}</strong>
+      </div>
+      <p><strong>Defender:</strong> {debate.defender || "No defender argument."}</p>
+      <p><strong>Challenger:</strong> {debate.challenger || "No challenger argument."}</p>
+      <p><strong>Judge:</strong> {debate.judge || "No judge summary."}</p>
     </div>
   );
 }

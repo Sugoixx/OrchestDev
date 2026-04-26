@@ -13,7 +13,10 @@ export interface IJob {
   lockedFiles: string[];
   changedFiles: string[];
   tests: string[];
+  testResults: Record<string, unknown> | null;
   review: Record<string, unknown> | null;
+  debateResult: Record<string, unknown> | null;
+  fixIterations: number;
   prUrl: string | null;
   finalReport: string | null;
   events: Array<{ at: string; type: string; message: string; patch?: Record<string, unknown> }>;
@@ -40,7 +43,10 @@ const JobSchema = new Schema<IJob>(
     lockedFiles: { type: [String], default: [] },
     changedFiles: { type: [String], default: [] },
     tests: { type: [String], default: [] },
+    testResults: { type: Schema.Types.Mixed, default: null },
     review: { type: Schema.Types.Mixed, default: null },
+    debateResult: { type: Schema.Types.Mixed, default: null },
+    fixIterations: { type: Number, default: 0 },
     prUrl: { type: String, default: null },
     finalReport: { type: String, default: null },
     events: {

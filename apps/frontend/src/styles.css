@@ -520,6 +520,28 @@ h1 {
     rgba(3, 8, 18, 0.78);
 }
 
+.testResultList {
+  display: grid;
+  gap: 10px;
+}
+
+.testResult {
+  display: grid;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.testResult.passed {
+  border-color: rgba(86, 255, 178, 0.28);
+}
+
+.testResult.failed {
+  border-color: rgba(255, 111, 145, 0.34);
+}
+
 code {
   display: block;
   overflow-x: auto;
