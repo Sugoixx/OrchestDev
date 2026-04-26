@@ -26,16 +26,21 @@ README.md           Guide de démarrage local
 
 ---
 
-## Stack réelle
+## Stack obligatoire
 
 | Couche    | Technologie                              |
 |-----------|------------------------------------------|
-| Backend   | Node.js v24, ESM, `dotenv`               |
-| Frontend  | React 19, Vite 7, TypeScript 5.8         |
+| Backend   | Node.js v24, ESM, TypeScript strict, MongoDB + Mongoose |
+| Frontend  | React 19, Vite 7, TypeScript 5.8, CSS custom |
 | Worker    | Python 3.11+, LangGraph                  |
-| DB        | MongoDB + Mongoose (prévu, pas encore branché) |
-| Queue     | In-memory (BullMQ + Redis prévu)         |
-| Auth      | Non implémenté (prévu MVP 4+)            |
+| DB        | MongoDB + Mongoose (modèles avec `timestamps: true`, index `workspaceId`) |
+| Queue     | BullMQ + Redis (In-memory en fallback)   |
+| Auth      | JWT, MFA (TOTP + WebAuthn/FIDO2), RGPD by design |
+| Chiffrement | AES-256-GCM (données au repos)        |
+| API       | HTTP natif (Fastify/Express à évaluer)   |
+
+> **État actuel (MVP)** : MongoDB et BullMQ sont prévus mais pas encore branchés.
+> Le backend est en JS pur (pas de TS) pour l'instant. L'auth n'est pas implémentée.
 
 ---
 
@@ -78,24 +83,31 @@ python -m unittest discover apps/worker/tests
 
 ## Conventions de code
 
-### Backend (Node.js ESM)
+### Backend (Node.js ESM + TypeScript strict)
 - `"type": "module"` dans `package.json` — imports `.js` obligatoires
-- Pas de TypeScript pour l'instant — JS pur avec JSDoc si besoin
+- **TypeScript strict** (à migrer depuis le JS pur actuel)
 - `dotenv` chargé en premier dans `server.js` avec chemin absolu vers `.env` racine
-- Pas de `any` implicite — valider les entrées manuellement
+- Pas de `any` — utiliser `unknown` + type guards
+- Mongoose : interfaces `I{Model}` + `I{Model}Document`, toujours `timestamps: true`, indexer `workspaceId`
 - Toujours gérer les erreurs HTTP avec `sendJson(response, status, body)`
 
-### Frontend (React + Vite)
-- TypeScript strict
+### Frontend (React + Vite + TypeScript strict)
+- TypeScript strict, pas de `any`
 - Pas de framework CSS pour l'instant — CSS custom dans `styles.css`
 - `apiBase` lu depuis `import.meta.env.VITE_API_BASE` avec fallback `http://localhost:4311`
 - Composants dans `src/` — pas de sous-dossiers tant que le projet est petit
 
-### Worker (Python)
+### Worker (Python 3.11+)
 - LangGraph pour l'orchestration des agents
 - Un agent = un node LangGraph dans `src/orchestrator/`
 - État partagé dans `state.py`
 - Mode `blocked` par défaut — ne jamais modifier du code sans configuration explicite
+
+### Sécurité & RGPD
+- Chiffrement AES-256-GCM pour les données au repos
+- JWT + MFA (TOTP + WebAuthn/FIDO2) pour l'auth (à implémenter)
+- Ne jamais logger de secrets ou tokens
+- Valider les chemins de repo avant tout accès filesystem
 
 ### Git
 - Branche par défaut : `master`
