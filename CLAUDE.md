@@ -9,6 +9,20 @@ mais contrôlée.
 
 ---
 
+## Règles de build
+- Simplicité extrême (ColorNote mindset) — 1 écran = 1 action
+- Mobile-first (React Native prioritaire)
+- Aucune feature sans usage réel
+- Temps d'ajout d'une idée < 3 secondes
+- Toujours penser "dopamine positive" (motivation visuelle)
+- Retention > acquisition toujours
+
+## Red flags UX
+- Ne PAS complexifier l'UX (pas d'usine à gaz type Notion)
+- Ne PAS faire une IA gadget sans vraie valeur
+
+---
+
 ## Structure du projet
 
 ```
@@ -290,6 +304,15 @@ npm run test:worker
 5. **Git** : Ne jamais travailler sur `master`, toujours `feature/...`
 6. **Sécurité** : Ne jamais logger de secrets, valider les chemins repo
 7. **Mode blocked** : Le worker ne modifie rien sans configuration explicite
+
+---
+
+## Mémoire — Mise à jour OBLIGATOIRE
+
+- Après chaque feature complétée → mettre à jour `/memories/repo/features-status.md`
+- Après chaque décision architecturale → mettre à jour `/memories/repo/decisions.md`
+- Avant chaque compactage de contexte → sauvegarder dans `/memories/session/`
+- Déléguer les tâches isolées à des sous-agents pour préserver le contexte
 
 ---
 
