@@ -5,5 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2"
   }
 }

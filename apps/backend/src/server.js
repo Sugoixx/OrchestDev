@@ -1,4 +1,12 @@
 import http from "node:http";
+import { config } from "dotenv";
+import { fileURLToPath } from "node:url";
+import { join, dirname } from "node:path";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+config({ path: join(__dirname, "../../.env") });
+
 import { createJob } from "./domain/job.js";
 import { EventBus } from "./services/event-bus.js";
 import { parseGitHubTrigger, verifyGitHubSignature } from "./services/github-webhook.js";
@@ -96,7 +104,7 @@ const server = http.createServer(async (request, response) => {
   return sendJson(response, 404, { error: "Not found" });
 });
 
-const port = Number(process.env.PORT || 4310);
+const port = Number(process.env.PORT) || 4311;
 server.listen(port, () => {
   console.log(`Orchestrator backend listening on http://localhost:${port}`);
 });
