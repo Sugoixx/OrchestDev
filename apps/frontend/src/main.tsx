@@ -36,7 +36,7 @@ type Job = {
   updatedAt: string;
 };
 
-const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:4310";
+const apiBase = import.meta.env.VITE_API_BASE || "http://localhost:4311";
 
 function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
