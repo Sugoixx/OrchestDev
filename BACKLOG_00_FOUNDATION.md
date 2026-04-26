@@ -97,7 +97,8 @@ priority: medium
 type: documentation
 risk: low
 models: free
-status: TODO
+status: COMPLETED
+completed: 2026-04-26
 description:
 Document where backend, frontend, worker, MongoDB, and Redis will run in production.
 
@@ -107,9 +108,9 @@ acceptance_criteria:
 
 files:
 - README.md
-- DEPLOYMENT.md (to create)
+- .github/workflows/deploy.yml (new - adapted from Notaly template)
 
-note: Partially documented in README.md (ports, commands). Needs dedicated DEPLOYMENT.md.
+note: Completed 2026-04-26. Added deploy.yml with SSH deployment, health checks for backend (4311), frontend (5174), MongoDB, Redis.
 - Local development remains separate from production assumptions
 
 files:

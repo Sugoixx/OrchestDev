@@ -1,0 +1,125 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: 'Force rebuild without cache (installs latest packages)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT }}
+          command_timeout: 12m
+          script: |
+            set -e
+
+            NO_CACHE_FLAG=""
+            if [[ "${{ github.event.inputs.no_cache }}" == "true" ]]; then
+              NO_CACHE_FLAG="--no-cache"
+              echo "🔥 Deploying with --no-cache ($(date))"
+            else
+              echo "📦 Deploying ($(date))"
+            fi
+
+            DEPLOY_DIR="$HOME/deployments/notaly"
+
+            # Bootstrap: init git repo if directory exists but is not a git repo
+            if [ ! -d "$DEPLOY_DIR/.git" ]; then
+              echo "🔧 First deployment — initializing git in existing directory..."
+              mkdir -p "$DEPLOY_DIR"
+              cd "$DEPLOY_DIR"
+              git init
+              git remote add origin git@github.com:${{ github.repository }}.git
+            else
+              cd "$DEPLOY_DIR"
+            fi
+
+            # Pull latest code (hard reset to avoid merge conflicts)
+            git fetch origin ${{ github.ref_name }}
+            git checkout ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
+
+            # Verify env file
+            if [ ! -f ".env.production" ]; then
+              echo "❌ Error: .env.production not found!"
+              exit 1
+            fi
+
+            # MARKET_RADAR_AI_URL is forced in docker-compose for the Node container,
+            # but keep safe defaults in the env file for the Python LangGraph service.
+            grep -q '^MARKET_DATA_PROVIDER=' .env.production || echo 'MARKET_DATA_PROVIDER=coingecko' >> .env.production
+            grep -q '^MARKET_RADAR_MODEL=' .env.production || echo 'MARKET_RADAR_MODEL=openrouter/free' >> .env.production
+
+            docker compose --env-file .env.production config --quiet
+
+            # Build and deploy
+            docker compose --env-file .env.production build $NO_CACHE_FLAG
+
+            # Remove orphan containers (Traefik, socket-proxy) from previous config
+            docker compose --env-file .env.production up -d --remove-orphans
+
+            # Install/update nginx system config (nginx tourne en service système, pas dans Docker)
+            NGINX_CONF="$DEPLOY_DIR/nginx-notaly.conf"
+            NGINX_DEST="/etc/nginx/conf.d/notaly.conf"
+            if ! diff -q "$NGINX_CONF" "$NGINX_DEST" > /dev/null 2>&1; then
+              echo "📋 Updating nginx config for Notaly..."
+              sudo cp "$NGINX_CONF" "$NGINX_DEST"
+              sudo nginx -t && sudo systemctl reload nginx
+              echo "✅ Nginx config updated"
+            else
+              echo "✔️  Nginx config unchanged, skipping reload"
+            fi
+
+            # Wait and confirm
+            echo "Waiting for Node API and LangGraph Python service..."
+            i=1
+            while [ "$i" -le 30 ]; do
+              if curl -sf http://127.0.0.1:3010/api/health > /dev/null 2>&1 \
+                && curl -sf http://127.0.0.1:8002/health > /dev/null 2>&1; then
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "Services did not become healthy in time"
+                docker compose --env-file .env.production ps
+                docker compose --env-file .env.production logs --tail=80 server market-radar-ai
+                exit 1
+              fi
+              sleep 2
+              i=$((i + 1))
+            done
+            docker compose ps
+            echo "✅ Deployed successfully at $(date)"
+
+      - name: Health Check
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: deploy
+          key: ${{ secrets.DEPLOY_KEY }}
+          port: ${{ secrets.VPS_SSH_PORT }}
+          script: |
+            sleep 10
+            cd "$HOME/deployments/notaly"
+            curl -sf http://127.0.0.1:3010/api/health || exit 1
+            curl -sf http://127.0.0.1:8002/health || exit 1
+            docker compose --env-file .env.production ps market-radar-ai
+            echo "✅ Health check passed"
