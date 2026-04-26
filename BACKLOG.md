@@ -40,17 +40,21 @@ priority: medium
 type: infrastructure
 risk: medium
 models: normal
-status: TODO
+status: COMPLETED
+completed: 2026-04-26
 description:
 Add a BullMQ-backed queue implementation for production while keeping the in-memory queue available for local MVP use.
 
 acceptance_criteria:
-- Queue adapter can be selected by environment variable
-- Job lifecycle events are still emitted
-- Failed worker launches mark jobs as failed
+- Queue adapter can be selected by environment variable ✅
+- Job lifecycle events are still emitted ✅
+- Failed worker launches mark jobs as failed ✅
 
 files:
-- apps/backend/src/services/*
+- apps/backend/src/services/BullMQQueue.ts (new)
+- apps/backend/src/server.ts (updated)
+
+note: Completed 2026-04-26. BullMQQueue implemented with Redis connection and in-memory fallback if Redis unavailable. Toggle with USE_BULLMQ=true env var.
 
 ### TASK-003: Implement real Git branch and PR creation
 priority: high

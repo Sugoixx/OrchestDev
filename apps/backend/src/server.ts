@@ -10,6 +10,7 @@ import http from "node:http";
 import { MongoJobStore } from "./services/MongoJobStore.js";
 import { InMemoryJobStore } from "./services/job-store.js";
 import { InMemoryQueue } from "./services/queue.js";
+import { BullMQQueue } from "./services/BullMQQueue.js";
 import { WorkerRunner } from "./services/worker-runner.js";
 import { EventBus } from "./services/event-bus.js";
 import { createJob } from "./domain/job.js";
@@ -30,7 +31,7 @@ async function connectDB() {
 }
 
 const store = useMongo ? new MongoJobStore() : new InMemoryJobStore();
-const queue = new InMemoryQueue();
+const queue = process.env.USE_BULLMQ === "true" ? new BullMQQueue() : new InMemoryQueue();
 const bus = new EventBus();
 const runner = new WorkerRunner({ store, bus });
 
