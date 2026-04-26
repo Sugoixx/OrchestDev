@@ -1,0 +1,131 @@
+name: OTA Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'OTA provider to use'
+        required: true
+        type: choice
+        default: 'self-hosted'
+        options:
+          - self-hosted
+          - eas
+      branch:
+        description: 'EAS Update branch'
+        required: false
+        type: choice
+        default: 'production'
+        options:
+          - production
+          - preview
+      platform:
+        description: 'Platform for self-hosted OTA export'
+        required: false
+        type: choice
+        default: 'android'
+        options:
+          - android
+          - ios
+      message:
+        description: 'Update message (e.g. v1.2.1 hotfix navbar)'
+        required: true
+        type: string
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  ota-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm install
+
+      - name: Setup EAS CLI
+        if: ${{ inputs.provider == 'eas' }}
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Run EAS Update
+        if: ${{ inputs.provider == 'eas' }}
+        working-directory: mobile
+        run: |
+          echo "📡 Pushing OTA update to branch: ${{ inputs.branch }}"
+          echo "📝 Message: ${{ inputs.message }}"
+          eas update --branch ${{ inputs.branch }} --message "${{ inputs.message }}" --non-interactive
+
+      - name: Export self-hosted OTA bundle
+        if: ${{ inputs.provider == 'self-hosted' }}
+        working-directory: mobile
+        run: |
+          echo "📦 Exporting self-hosted OTA for platform: ${{ inputs.platform }}"
+          echo "📝 Message: ${{ inputs.message }}"
+          npx expo export --platform ${{ inputs.platform }}
+
+      - name: Zip self-hosted OTA bundle
+        if: ${{ inputs.provider == 'self-hosted' }}
+        working-directory: mobile/dist
+        run: zip -r ../ota-bundle.zip ./*
+
+      - name: Upload self-hosted OTA bundle
+        if: ${{ inputs.provider == 'self-hosted' }}
+        working-directory: mobile
+        env:
+          ADMIN_API_URL: ${{ secrets.ADMIN_API_URL }}
+          ADMIN_SERVICE_KEY: ${{ secrets.ADMIN_SERVICE_KEY }}
+        run: |
+          if [ -z "${ADMIN_API_URL}" ] || [ -z "${ADMIN_SERVICE_KEY}" ]; then
+            echo "❌ ADMIN_API_URL or ADMIN_SERVICE_KEY missing for self-hosted OTA"
+            exit 1
+          fi
+
+          RUNTIME_VERSION="$(node -p "require('./app.json').expo.version")"
+          curl -f -X POST "${ADMIN_API_URL}/api/ota/publish" \
+            -H "x-notaly-api-key: ${ADMIN_SERVICE_KEY}" \
+            -F "runtimeVersion=${RUNTIME_VERSION}" \
+            -F "platform=${{ inputs.platform }}" \
+            -F "message=${{ inputs.message }}" \
+            -F "bundle=@ota-bundle.zip;type=application/zip"
+
+      - name: Notify API (optional)
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -n "${{ secrets.ADMIN_API_URL }}" ] && [ -n "${{ secrets.ADMIN_SERVICE_KEY }}" ]; then
+            CHANNEL="self-hosted-${{ inputs.platform }}"
+            RELEASE_PLATFORM="${{ inputs.platform }}"
+            if [ "${{ inputs.provider }}" = "eas" ]; then
+              CHANNEL="${{ inputs.branch }}"
+              RELEASE_PLATFORM="android"
+            fi
+            curl -s -X POST "${{ secrets.ADMIN_API_URL }}/api/admin/store/releases" \
+              -H "Content-Type: application/json" \
+              -H "x-notaly-api-key: ${{ secrets.ADMIN_SERVICE_KEY }}" \
+              -d "{
+                \"version\": \"ota-$(date +%Y%m%d-%H%M)\",
+                \"platform\": \"${RELEASE_PLATFORM}\",
+                \"status\": \"published\",
+                \"channel\": \"${CHANNEL}\",
+                \"track\": \"ota\",
+                \"changelog\": \"OTA (${{ inputs.provider }}): ${{ inputs.message }}\",
+                \"changelogPublic\": \"${{ inputs.message }}\"
+              }"
+            echo "✅ Release entry created"
+          else
+            echo "⚠️ ADMIN_API_URL or ADMIN_SERVICE_KEY not set, skipping release creation"
+          fi

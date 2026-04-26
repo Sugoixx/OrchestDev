@@ -1,0 +1,341 @@
+name: Build & Deploy APK
+
+on:
+  push:
+    tags: ['mobile-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 1.0.1). If empty, extracted from tag.'
+        required: false
+        type: string
+      build_method:
+        description: 'Build method'
+        required: true
+        type: choice
+        default: 'local-unsigned'
+        options:
+          - 'local-unsigned'
+          - 'local-signed'
+          - 'eas-cloud'
+      eas_profile:
+        description: 'EAS build profile (only for eas-cloud)'
+        required: false
+        type: choice
+        default: 'preview'
+        options:
+          - 'development'
+          - 'preview'
+          - 'production'
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      # ── Free disk space (runners have ~14GB, Gradle needs a lot) ──
+      - name: Free disk space
+        run: |
+          echo "📦 Disk space before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk \
+            /usr/local/share/boost /opt/ghc /usr/local/share/chrom* \
+            /usr/share/swift /usr/local/julia* /opt/hostedtoolcache/CodeQL \
+            /usr/local/graalvm /usr/local/lib/android/sdk/build-tools/[0-2]* \
+            /usr/local/lib/android/sdk/platforms/android-[0-2]* 2>/dev/null || true
+          docker image prune -af 2>/dev/null || true
+          sudo apt-get clean 2>/dev/null || true
+          echo "📦 Disk space after cleanup:"
+          df -h /
+
+      # ── Checkout ────────────────────────────────────────────
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.APK_DEPLOY_TOKEN }}
+          fetch-depth: 0
+
+      # ── Resolve build method ────────────────────────────────
+      - name: Resolve build method
+        id: config
+        run: |
+          # Tag push defaults to local-unsigned, workflow_dispatch uses the input
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            METHOD="local-unsigned"
+          else
+            METHOD="${{ github.event.inputs.build_method }}"
+          fi
+          echo "method=$METHOD" >> $GITHUB_OUTPUT
+          echo "🔧 Build method: $METHOD"
+
+          # EAS profile (only relevant for eas-cloud)
+          EAS_PROFILE="${{ github.event.inputs.eas_profile || 'preview' }}"
+          echo "eas_profile=$EAS_PROFILE" >> $GITHUB_OUTPUT
+
+          # Determine if output is .aab (production profile for EAS)
+          IS_AAB="false"
+          if [[ "$METHOD" == "eas-cloud" && "$EAS_PROFILE" == "production" ]]; then
+            IS_AAB="true"
+          fi
+          echo "is_aab=$IS_AAB" >> $GITHUB_OUTPUT
+          echo "📦 Output type: $([ \"$IS_AAB\" == 'true' ] && echo '.aab (App Bundle)' || echo '.apk')"
+
+      # ── Extract version from tag ────────────────────────────
+      - name: Extract version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/mobile-v}"
+            VERSION="$TAG"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Building version: $VERSION"
+
+      # ── Setup Node.js ───────────────────────────────────────
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # ── Install dependencies ────────────────────────────────
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm install
+
+      # ── Auto-increment version in app.json ──────────────────
+      - name: Update version in app.json
+        working-directory: mobile
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          node -e "
+            const fs = require('fs');
+            const appJson = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            appJson.expo.version = '$VERSION';
+            fs.writeFileSync('app.json', JSON.stringify(appJson, null, 2) + '\n');
+            console.log('✅ app.json version set to $VERSION');
+          "
+
+      # ══════════════════════════════════════════════════════════
+      #  BUILD: EAS Cloud
+      # ══════════════════════════════════════════════════════════
+
+      - name: Setup EAS CLI
+        if: steps.config.outputs.method == 'eas-cloud'
+        run: npm install -g eas-cli@latest
+
+      - name: Build via EAS
+        if: steps.config.outputs.method == 'eas-cloud'
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          EAS_PROFILE="${{ steps.config.outputs.eas_profile }}"
+          echo "🔧 EAS profile: $EAS_PROFILE"
+          eas build --platform android --profile "$EAS_PROFILE" --non-interactive --wait \
+            --message "CI build v${{ steps.version.outputs.version }}"
+
+      - name: Download artifact from EAS
+        if: steps.config.outputs.method == 'eas-cloud'
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          BUILD_URL=$(eas build:list --platform android --status finished \
+            --limit 1 --non-interactive --json | node -e "
+              let data = '';
+              process.stdin.on('data', chunk => data += chunk);
+              process.stdin.on('end', () => {
+                const builds = JSON.parse(data);
+                if (builds.length > 0 && builds[0].artifacts?.buildUrl) {
+                  console.log(builds[0].artifacts.buildUrl);
+                } else {
+                  process.exit(1);
+                }
+              });
+          ")
+          IS_AAB="${{ steps.config.outputs.is_aab }}"
+          EXT="apk"
+          if [[ "$IS_AAB" == "true" ]]; then EXT="aab"; fi
+          echo "📥 Downloading .$EXT from: $BUILD_URL"
+          curl -L -o "app-release.$EXT" "$BUILD_URL"
+          ls -lh "app-release.$EXT"
+
+      # ══════════════════════════════════════════════════════════
+      #  BUILD: Local Gradle (signed or unsigned)
+      # ══════════════════════════════════════════════════════════
+
+      - name: Setup JDK 17
+        if: startsWith(steps.config.outputs.method, 'local-')
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        if: startsWith(steps.config.outputs.method, 'local-')
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle
+        if: startsWith(steps.config.outputs.method, 'local-')
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Expo prebuild
+        if: startsWith(steps.config.outputs.method, 'local-')
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean
+
+      # ── Signed build ────────────────────────────────────────
+      - name: Decode keystore
+        if: steps.config.outputs.method == 'local-signed'
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > mobile/android/app/release.keystore
+
+      - name: Build signed APK
+        if: steps.config.outputs.method == 'local-signed'
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-daemon --build-cache -Dorg.gradle.workers.max=2
+          cp app/build/outputs/apk/release/app-release.apk ../app-release.apk
+          echo "✅ Signed APK built"
+          ls -lh ../app-release.apk
+
+      # ── Unsigned (debug) build ──────────────────────────────
+      - name: Build unsigned APK (debug)
+        if: steps.config.outputs.method == 'local-unsigned'
+        working-directory: mobile/android
+        run: |
+          ./gradlew assembleDebug --no-daemon --build-cache -Dorg.gradle.workers.max=2
+          cp app/build/outputs/apk/debug/app-debug.apk ../app-release.apk
+          echo "✅ Unsigned (debug) APK built — for beta testing"
+          ls -lh ../app-release.apk
+
+      # ══════════════════════════════════════════════════════════
+      #  DEPLOY
+      # ══════════════════════════════════════════════════════════
+
+      # ── Copy APK to client/public/ (skip for .aab) ─────────
+      - name: Copy APK to client/public/
+        if: steps.config.outputs.is_aab != 'true'
+        run: |
+          mkdir -p client/public
+          cp mobile/app-release.apk client/public/notaly_app-release.apk
+          ls -lh client/public/notaly_app-release.apk
+
+      # ── Upload .aab as artifact (for production) ────────────
+      - name: Upload AAB artifact
+        if: steps.config.outputs.is_aab == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: notaly-release-${{ steps.version.outputs.version }}.aab
+          path: mobile/app-release.aab
+
+      # ── Commit & push ──────────────────────────────────────
+      - name: Commit updated files
+        if: steps.config.outputs.is_aab != 'true'
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          METHOD="${{ steps.config.outputs.method }}"
+          SUFFIX=""
+          if [[ "$METHOD" == "local-unsigned" ]]; then SUFFIX=" (beta/unsigned)"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add client/public/notaly_app-release.apk mobile/app.json
+          git commit -m "ci: deploy APK v${VERSION}${SUFFIX} [skip ci]" || echo "No changes to commit"
+          git push origin HEAD:master
+
+      # ── Create git tag (without triggering workflow again) ──
+      - name: Create version tag
+        env:
+          # Use default GITHUB_TOKEN — tags created with it do NOT trigger workflows
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          TAG="mobile-v${VERSION}"
+          if ! git tag -l "$TAG" | grep -q "$TAG"; then
+            SHA=$(git rev-parse HEAD)
+            curl -s -X POST "https://api.github.com/repos/${{ github.repository }}/git/refs" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -d "{\"ref\": \"refs/tags/${TAG}\", \"sha\": \"${SHA}\"}"
+            echo "🏷️ Tag $TAG created (won't re-trigger workflow)"
+          else
+            echo "🏷️ Tag $TAG already exists, skipping"
+          fi
+
+      # ── Create/update AppRelease via API ────────────────────
+      - name: Create AppRelease entry
+        if: env.ADMIN_API_URL != ''
+        env:
+          ADMIN_API_URL: ${{ secrets.ADMIN_API_URL }}
+          ADMIN_SERVICE_KEY: ${{ secrets.ADMIN_SERVICE_KEY }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+
+          # Get changelog from commit messages since last tag
+          PREV_TAG=$(git tag --sort=-v:refname | grep '^mobile-v' | head -2 | tail -1)
+          if [ -n "$PREV_TAG" ]; then
+            CHANGELOG=$(git log --oneline "${PREV_TAG}..HEAD" --no-merges | head -20)
+          else
+            CHANGELOG="Initial release v${VERSION}"
+          fi
+
+          # Create release via API
+          # Determine channel based on build method
+          METHOD="${{ steps.config.outputs.method }}"
+          CHANNEL="stable"
+          if [[ "$METHOD" == "local-unsigned" ]]; then CHANNEL="beta"; fi
+
+          curl -s -X POST "${ADMIN_API_URL}/api/admin/store/releases" \
+            -H "Content-Type: application/json" \
+            -H "x-notaly-api-key: ${ADMIN_SERVICE_KEY}" \
+            -d "{
+              \"version\": \"${VERSION}\",
+              \"platform\": \"android\",
+              \"changelog\": $(echo "$CHANGELOG" | jq -Rs .),
+              \"changelogPublic\": \"Nouvelle version ${VERSION}\",
+              \"track\": \"production\",
+              \"channel\": \"${CHANNEL}\"
+            }" || echo "⚠️ Failed to create release entry (non-blocking)"
+
+          # Update release with buildUrl and set status to published
+          RELEASE_ID=$(curl -s "${ADMIN_API_URL}/api/admin/store/releases?platform=android&limit=1" \
+            -H "x-notaly-api-key: ${ADMIN_SERVICE_KEY}" | \
+            node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{const r=JSON.parse(d);console.log(r.releases?.[0]?._id||'')})")
+
+          if [ -n "$RELEASE_ID" ]; then
+            IS_AAB="${{ steps.config.outputs.is_aab }}"
+            if [[ "$IS_AAB" == "true" ]]; then
+              # AAB → submitted to Play Store, no direct download
+              STATUS="submitted"
+              BUILD_URL=""
+            else
+              STATUS="published"
+              BUILD_URL="https://notaly.lamoly.fr/notaly_app-release.apk"
+            fi
+
+            curl -s -X PATCH "${ADMIN_API_URL}/api/admin/store/releases/${RELEASE_ID}" \
+              -H "Content-Type: application/json" \
+              -H "x-notaly-api-key: ${ADMIN_SERVICE_KEY}" \
+              -d "{
+                \"status\": \"${STATUS}\",
+                \"buildUrl\": \"${BUILD_URL}\"
+              }" || echo "⚠️ Failed to update release (non-blocking)"
+          fi
+
+          echo "✅ Release v${VERSION} created"
