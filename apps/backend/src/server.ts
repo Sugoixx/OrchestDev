@@ -92,7 +92,8 @@ const server = http.createServer(async (request, response) => {
     const rawBody = await readBody(request);
     const payload = rawBody ? safeJson(rawBody) : {};
     // TODO: verify GitHub signature
-    const trigger = { trigger: 'github_push', repo: payload.repository?.full_name || 'unknown' };
+    const repository = payload.repository as { full_name?: string } | undefined;
+    const trigger = { trigger: 'github_push', repo: repository?.full_name || 'unknown' };
     const job = await createAndQueueJob({ ...trigger, payload });
     return sendJson(response, 202, { job });
   }
