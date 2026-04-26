@@ -70,13 +70,41 @@ foreach ($skillDir in $skillDirs) {
             continue
         }
         
-        # Upload SKILL.md - use full path with filename= to force top-level
-        $skillMdFullPath = $skillMdFile.FullName
-        $curlArgs += "-F"
-        $curlArgs += "files[]=@${skillMdFullPath};filename=SKILL.md"
+        # Upload SKILL.md - API requires it at top-level
+        # Create a temp directory and copy SKILL.md there to ensure correct structure
+        $tempDir = Join-Path $env:TEMP "skill-upload-$(Get-Random)"
+        New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
         
-        # Execute curl (no need to change directory)
-        $response = & curl.exe @curlArgs 2>&1
+        try {
+            # Copy SKILL.md to temp dir at top level
+            Copy-Item -Path $skillMdFile.FullName -Destination (Join-Path $tempDir "SKILL.md") -Force
+            
+            # Execute curl from the temp directory
+            $originalLocation = Get-Location
+            try {
+                Set-Location $tempDir
+                
+                $curlArgs = @(
+                    "-s",
+                    "-X", "POST",
+                    "$apiBase",
+                    "-H", "anthropic-version: 2023-06-01",
+                    "-H", "anthropic-beta: skills-2025-10-02",
+                    "-H", "X-Api-Key: $env:ANTHROPIC_API_KEY",
+                    "-F", "display_title=$displayTitle",
+                    "-F", "files[]=@SKILL.md"
+                )
+                
+                $response = & curl.exe @curlArgs 2>&1
+            }
+            finally {
+                Set-Location $originalLocation
+            }
+        }
+        finally {
+            # Clean up temp dir
+            Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
         
         if ($LASTEXITCODE -eq 0) {
             Write-Host "  Response: $response" -ForegroundColor Gray
