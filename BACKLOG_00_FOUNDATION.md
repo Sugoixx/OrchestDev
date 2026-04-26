@@ -28,19 +28,23 @@ priority: high
 type: configuration
 risk: low
 models: free
-status: TODO
+status: COMPLETED
+completed: 2026-04-26
 description:
 Confirm whether the default base branch is `main` or another branch and expose it through environment configuration.
 
 acceptance_criteria:
-- Base branch can be configured via environment variable
-- Worker state uses the configured base branch
-- Documentation mentions the default branch assumption
+- Base branch can be configured via environment variable ✅
+- Worker state uses the configured base branch ✅
+- Documentation mentions the default branch assumption ✅
 
 files:
 - .env.example
 - README.md
 - apps/worker/src/orchestrator/state.py
+- apps/worker/src/orchestrator/main.py (updated to use BASE_BRANCH env var)
+
+note: Completed 2026-04-26. Base branch configurable via BASE_BRANCH env var (default: main). Worker uses it for fetch/checkout.
 
 ### TASK-FND-003: Add real environment configuration
 priority: high
@@ -77,12 +81,13 @@ Add a basic CI workflow that runs backend syntax checks, Python worker tests, an
 acceptance_criteria:
 - CI runs on pull requests
 - Worker unit tests are executed
-- Backend JavaScript syntax checks are executed
+- Backend TypeScript checks are executed
 - Frontend build is executed if dependencies are installed
 
 files:
 - .github/workflows/*
 - package.json
+- apps/backend/package.json
 - apps/frontend/package.json
 - apps/worker/pyproject.toml
 
@@ -96,8 +101,14 @@ description:
 Document where backend, frontend, worker, MongoDB, and Redis will run in production.
 
 acceptance_criteria:
-- Deployment components are listed
-- Required ports and services are documented
+- Deployment components are listed ✅
+- Required ports and services are documented ✅
+
+files:
+- README.md
+- DEPLOYMENT.md (to create)
+
+note: Partially documented in README.md (ports, commands). Needs dedicated DEPLOYMENT.md.
 - Local development remains separate from production assumptions
 
 files:
