@@ -19,6 +19,10 @@ export interface IJob {
   fixIterations: number;
   prUrl: string | null;
   finalReport: string | null;
+  agentRuns: string[];
+  premiumJustification?: string;
+  budgetLimitUsd?: number;
+  cancelRequested?: boolean;
   events: Array<{ at: string; type: string; message: string; patch?: Record<string, unknown> }>;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +53,10 @@ const JobSchema = new Schema<IJob>(
     fixIterations: { type: Number, default: 0 },
     prUrl: { type: String, default: null },
     finalReport: { type: String, default: null },
+    agentRuns: { type: [String], default: [] },
+    premiumJustification: { type: String, default: undefined },
+    budgetLimitUsd: { type: Number, default: undefined },
+    cancelRequested: { type: Boolean, default: false },
     events: {
       type: [
         {

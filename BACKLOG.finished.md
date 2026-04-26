@@ -8,8 +8,7 @@
 - ✅ Frontend running (port 5174)
 - ✅ Dashboard accessible and displaying correctly
 - ✅ Documentation updated (README.md, PROJECT_MEMORY.md)
-- ⏳ Ready for TASK-001: MongoDB job store
-
+- ✅ TASK-001: MongoDB job store integrated with fallback
 ## TODO
 
 ### TASK-001: Connect persistent MongoDB job store
@@ -33,7 +32,7 @@ files:
 - apps/backend/src/config/database.ts (new)
 - apps/backend/src/server.ts (updated)
 
-note: Completed 2026-04-26. MongoJobStore implemented with Mongoose. In-memory fallback if MongoDB unavailable.
+note: Completed 2026-04-26. MongoJobStore implemented with Mongoose. In-memory fallback if MongoDB unavailable. Re-integrated in server.ts 2026-04-26 with proper fallback (connectDB returns boolean, store created after connection test).
 
 ### TASK-002: Add BullMQ Redis queue adapter
 priority: medium
@@ -54,7 +53,7 @@ files:
 - apps/backend/src/services/BullMQQueue.ts (new)
 - apps/backend/src/server.ts (updated)
 
-note: Completed 2026-04-26. BullMQQueue implemented with Redis connection and in-memory fallback if Redis unavailable. Toggle with USE_BULLMQ=true env var.
+note: Completed 2026-04-26. BullMQQueue implemented with Redis connection and in-memory fallback if Redis unavailable. Toggle with USE_BULLMQ=true env var. Re-integrated in server.ts 2026-04-26.
 
 ### TASK-003: Implement real Git branch and PR creation
 priority: high

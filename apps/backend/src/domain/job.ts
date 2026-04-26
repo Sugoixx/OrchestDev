@@ -37,6 +37,10 @@ export function createJob({
     fixIterations: 0,
     prUrl: null,
     finalReport: null,
+    agentRuns: [],
+    premiumJustification: payload.premiumJustification as string | undefined,
+    budgetLimitUsd: typeof payload.budgetLimitUsd === 'number' ? payload.budgetLimitUsd : undefined,
+    cancelRequested: false,
     events: [
       {
         at: now,

@@ -37,7 +37,7 @@ $scriptsDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # Step 1: Upload skills to API
 Write-Host "`n========== Step 1: Uploading skills to API ==========" -ForegroundColor Cyan
-$scriptPath = Join-Path $scriptsDir "post-skills-to-api.ps1"
+$scriptPath = Join-Path $scriptsDir "post-skills-to-api-final.ps1"
 & $scriptPath
 
 if ($LASTEXITCODE -ne 0) {

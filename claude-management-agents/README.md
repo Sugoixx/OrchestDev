@@ -113,12 +113,27 @@ Future scaling option:
 
 
 
-
-
-
-
-
-
+skill_014YGtDZMBV5Fkd3ius7GLMd 
+#Frontend-design
+skill_013bfLFh7xvjzFJL1tq9z6cM #react-vite-expert
+skill_014CnGXgezYdEBg1TQnomzSF #nodejs-backend-patterns
+skill_01N8E6tzb5hNFXRxXKdphu5c #typescript-advanced-types
+skill_01WxmXBRCLAy5EepKmMP751b
+#subagent-driven-development
+skill_01QRET8sbr68B9vKLS9L79Uv
+#receiving-code-review
+skill_018jX6mJJ8ZSyQFYdgzEFp8E
+#gdpr-data-handling
+skill_01HZPMnHKbyvZSWXXE1hV4iM
+#webapp-testing
+skill_01KbHs3z8vHFSXdNdSUWYuJG
+#caveman-review
+skill_01Di5JPfAAEUn3LSqpJZrXDf
+#find-skills
+skill_018aFVmw7fW542Jv1KccMAow
+#finishing-a-development-branch
+skill_017hEc5Y7Ze4bXSqPzeHUu3k
+#brainstorming
 
 curl -X POST https://api.anthropic.com/v1/environments \
   -H "Content-Type: application/json" \

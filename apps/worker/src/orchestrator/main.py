@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-import os
 import json
+import os
+import subprocess
 import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -30,9 +32,25 @@ from git_ops import (
     safe_git_operation,
 )
 
+def check_cancellation(job_id: str) -> bool:
+    backend_url = os.environ.get("BACKEND_URL")
+    if not backend_url:
+        return False
+    try:
+        url = f"{backend_url}/jobs/{job_id}"
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=2) as resp:
+            data = json.loads(resp.read().decode())
+            job_data = data.get("job", {})
+            return job_data.get("cancelRequested", False) is True
+    except Exception:
+        return False
+
+
 
 def main() -> None:
     payload = load_job_payload()
+    job_id = os.environ.get("JOB_ID", "unknown")
     repo_path = Path(os.environ.get("REPO_WORKDIR", ".")).resolve()
     backlog_path = repo_path / os.environ.get("BACKLOG_PATH", "BACKLOG.md")
     base_branch = os.environ.get("BASE_BRANCH", "main")
@@ -90,6 +108,14 @@ def main() -> None:
     if selected is None:
         state.status = "blocked"
         fail(f"No actionable TODO task found in {active_backlog.path.name}.", {"status": "blocked", "activeAgent": None})
+
+    # Premium justification check
+    model_tier = selected.get("models", "normal")
+    if model_tier == "premium":
+        justification = payload.get("premiumJustification") or selected.get("premiumJustification")
+        if not justification:
+            fail("Premium model usage requires a justification (provide 'premiumJustification' in payload).", {"status": "blocked", "activeAgent": None})
+            sys.exit(1)
 
     state.selected_task = selected
     state.execution_plan = create_execution_plan(selected)
@@ -179,6 +205,11 @@ def main() -> None:
     review: dict = {"decision": "BLOCKED", "notes": "Validation did not run."}
 
     while True:
+        # Check for cancellation request
+        if check_cancellation(job_id):
+            fail("Job cancelled by user.", {"status": "blocked", "activeAgent": None})
+            sys.exit(0)
+
         changed_files = get_changed_files(repo_path)
         relevant_changed_files = filter_relevant_files(changed_files, state.relevant_files)
         if not relevant_changed_files:

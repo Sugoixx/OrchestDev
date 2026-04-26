@@ -7,9 +7,9 @@
       "computedHash": "f483c304fcde060211ffae00f49bb728536e7e7613c99db45b5b924d9fc17243"
     },
     "caveman-review": {
-      "source": "juliusbrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "368a26f2b079ffe0d584f48006524f65cf997cb9369411aa8c6ead216dee22eb"
+      "source": "C:\\Users\\julie\\OneDrive\\Documents\\LISTES\\WORKSPACE\\APP_SUIVI_WORKSPACE\\.agents\\skills\\caveman-review",
+      "sourceType": "local",
+      "computedHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "find-skills": {
       "source": "vercel-labs/skills",
