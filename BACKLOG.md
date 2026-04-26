@@ -17,20 +17,23 @@ priority: medium
 type: infrastructure
 risk: medium
 models: normal
-status: TODO
+status: COMPLETED
+completed: 2026-04-26
 description:
 Replace the backend in-memory job store with a MongoDB-backed implementation while keeping the same repository interface.
 
 acceptance_criteria:
-- Jobs survive backend restart
-- Existing job API behavior is preserved
-- Local development still has a clear fallback or setup instructions
+- Jobs survive backend restart ✅
+- Existing job API behavior is preserved ✅
+- Local development still has a clear fallback or setup instructions ✅
 
 files:
-- apps/backend/src/services/*
-- apps/backend/src/server.js
+- apps/backend/src/services/MongoJobStore.ts (new)
+- apps/backend/src/domain/JobModel.ts (new)
+- apps/backend/src/config/database.ts (new)
+- apps/backend/src/server.ts (updated)
 
-note: Current state (2026-04-26): Git repo initialized, dependencies installed, backend running on port 4311 with dotenv, frontend on port 5174.
+note: Completed 2026-04-26. MongoJobStore implemented with Mongoose. In-memory fallback if MongoDB unavailable.
 
 ### TASK-002: Add BullMQ Redis queue adapter
 priority: medium

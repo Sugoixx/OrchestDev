@@ -2,18 +2,24 @@
 
 Last updated: 2026-04-26
 
-## Current State
+## Current State (2026-04-26)
 
-This workspace started empty and was not a Git repository.
+The project is now a working MVP with:
 
-I scaffolded an MVP for an event-driven asynchronous coding orchestrator:
+- **Git repository** initialized with multiple commits
+- **Backend**: Node.js + TypeScript (ESM) with MongoDB job store (Mongoose) + in-memory fallback
+- **Frontend**: React 19 + TypeScript + Vite 7, dashboard accessible on port 5174
+- **Worker**: Python 3.11+ + LangGraph skeleton
+- **Documentation**: Comprehensive CLAUDE.md, condensed CLAUDE.postMVP.md, .github/instructions/ (server, client, mobile)
+- **Task TASK-001 COMPLETED**: Persistent MongoDB job store implemented
 
-- Node backend for GitHub webhook intake, manual job creation, in-memory job store, in-memory queue, worker launch, and Server-Sent Events.
-- Python worker skeleton with a LangGraph-compatible state object, repository scanner, `BACKLOG.md` parser, task selector, and execution planner.
-- React dashboard showing repo, selected task, active agent, model used, estimated cost, file locks, changed files, tests, review, PR, and lifecycle events.
-- Initial `BACKLOG.md` with next implementation tasks.
+## Recent Changes (2026-04-26)
 
-The system is intentionally conservative. It blocks before autonomous code edits, commits, pushes, or PR creation until real coder/test/reviewer agents and GitHub credentials are configured.
+1. **Git setup**: Initialized repo, installed dependencies, configured dotenv
+2. **TypeScript conversion**: Backend converted from JS to TS (strict mode)
+3. **MongoDB integration**: Created JobModel (Mongoose), MongoJobStore with in-memory fallback
+4. **Documentation overhaul**: Rewrote CLAUDE.md (modular structure, patterns, workflows), created CLAUDE.postMVP.md (condensed), added .github/instructions/ (auto-loaded by applyTo pattern)
+5. **Server cleanup**: Replaced bloated server.ts with minimal version for this project
 
 ## Important Files
 
