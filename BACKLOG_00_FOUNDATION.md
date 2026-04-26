@@ -7,7 +7,7 @@ priority: high
 type: infrastructure
 risk: medium
 models: free
-status: TODO
+status: COMPLETED
 description:
 Initialize this workspace as a Git repository or connect it to the intended remote repository so branches, commits, and PRs can exist.
 
@@ -19,6 +19,9 @@ acceptance_criteria:
 
 files:
 - .
+
+completed: 2026-04-26
+note: Git repo initialized with initial commits. Dependencies installed.
 
 ### TASK-FND-002: Confirm base branch configuration
 priority: high
@@ -44,7 +47,7 @@ priority: high
 type: configuration
 risk: low
 models: normal
-status: TODO
+status: COMPLETED
 description:
 Expand environment configuration for backend, worker, GitHub, MongoDB, Redis, and dashboard API URL.
 
@@ -58,6 +61,9 @@ files:
 - README.md
 - apps/backend/src/server.js
 - apps/backend/src/services/*
+
+completed: 2026-04-26
+note: .env created with ports (4311 backend, 5174 frontend), dotenv configured in backend, README updated.
 
 ### TASK-FND-004: Add CI workflow
 priority: medium
